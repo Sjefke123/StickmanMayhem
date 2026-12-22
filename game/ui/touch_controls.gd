@@ -10,6 +10,8 @@ const LAYOUTS := {
 	"one_left": {"stick": [-1, 215, 185], "attack": [-1, 440, 105], "jump": [-1, 425, 270], "heavy": [-1, 585, 185], "block": [-1, 285, 395], "special": [-1, 125, 405], "swap": [-1, 590, 330]},
 }
 var held := 0
+var latch := 0          # presses shorter than one physics step still count
+var logged := false
 var stick := Vector2.ZERO
 var stick_id := -1
 var stick_org := Vector2.ZERO
@@ -69,8 +71,13 @@ func _stick(p: Vector2) -> void:
 func _upd() -> void:
 	held = 0
 	for b in touches.values(): held |= int(BUTTONS[b][0])
+	latch |= held
+	if held and not logged: logged = true; print("sm: touch input")
 
-func release_all() -> void: touches.clear(); stick_id = -1; stick = Vector2.ZERO; held = 0
+func take() -> int:
+	var h := held | latch; latch = 0; return h
+
+func release_all() -> void: touches.clear(); stick_id = -1; stick = Vector2.ZERO; held = 0; latch = 0
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_PAUSED: release_all()

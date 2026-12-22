@@ -2,7 +2,7 @@ class_name UiKit
 extends RefCounted
 ## Shared look: ink-black panels, slanted slabs of flat colour, one loud accent.
 
-static var font_big: Font = load("res://assets/fonts/LilitaOne.woff2")
+static var font_big: Font = _with_symbols(load("res://assets/fonts/LilitaOne.woff2"))
 static var font_ui: Font = _ui_font(560)
 static var font_bold: Font = _ui_font(760)
 const BG := Color("0b0c12")
@@ -15,8 +15,11 @@ const RED := Color("ff2e63")
 const CYAN := Color("19e3ff")
 const GREEN := Color("4dff88")
 
+## Browsers have no system fonts to fall back on, so symbols come from our own small font.
+static func _with_symbols(f: FontFile) -> FontFile:
+	f.fallbacks = [load("res://assets/fonts/Symbols.woff2")]; return f
 static func _ui_font(w: int) -> Font:
-	var v := FontVariation.new(); v.base_font = load("res://assets/fonts/Rubik.woff2"); v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): w}; return v
+	var v := FontVariation.new(); v.base_font = _with_symbols(load("res://assets/fonts/Rubik.woff2")); v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): w}; return v
 
 static func box(c: Color, skew := 0.0, r := 8, pad := 14, border := Color.TRANSPARENT, bw := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.skew = Vector2(skew, 0); s.set_corner_radius_all(r); s.set_content_margin_all(pad); s.content_margin_left = pad * 1.5; s.content_margin_right = pad * 1.5

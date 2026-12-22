@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Installs an APK on the connected device/emulator and plays it with real touch events.
+# Usage: tests/android_test.sh <apk> <output dir>
+set -u
+APK=$1; OUT=$2; P=com.stickmanmayhem.game; mkdir -p "$OUT"; R="$OUT/result.txt"; : > "$R"; FAIL=0
+ok() { if [ "$1" = 0 ]; then echo "ok    $2" | tee -a "$R"; else echo "FAIL  $2" | tee -a "$R"; FAIL=1; fi; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+size() { read -r W H < <(python3 -c "import struct,sys;d=open('$OUT/$1.png','rb').read(24);print(*struct.unpack('>II',d[16:24]))"); }
+t() { adb shell input tap $(( $1 * W / 2000 )) $(( $2 * H / 900 )); sleep "${3:-2}"; }           # coordinates on a 2000x900 screen
+hold() { adb shell input swipe $(( $1 * W / 2000 )) $(( $2 * H / 900 )) $(( $3 * W / 2000 )) $(( $4 * H / 900 )) "$5"; }
+alive() { [ -n "$(adb shell pidof $P | tr -d '\r')" ]; }
+differ() { python3 - "$OUT/$1.png" "$OUT/$2.png" <<'PY'
+import sys,hashlib
+a,b=[open(f,'rb').read() for f in sys.argv[1:]]; sys.exit(0 if hashlib.md5(a).digest()!=hashlib.md5(b).digest() and min(len(a),len(b))>30000 else 1)
+PY
+}
+adb shell settings put global window_animation_scale 0; adb shell settings put system accelerometer_rotation 0; adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell wm size 720x1600; adb shell wm density 280; adb logcat -c
+echo "device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')" | tee -a "$R"
+adb install -r "$APK" 2>&1 | tail -1 | grep -q Success; ok $? "install"
+adb shell am start -W -n $P/com.godot.game.GodotApp | grep -E 'TotalTime|Status' | tee -a "$R"
+for i in $(seq 40); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done
+adb logcat -d | grep -q "sm: menu ready"; ok $? "launch reaches the menu"; sleep 4
+shot 1-first-start; size 1-first-start; [ "$W" -gt "$H" ]; ok $? "landscape ${W}x${H}"
+t 1000 726 3; shot 2-menu; differ 1-first-start 2-menu; ok $? "touch closes the tutorial"
+t 250 335 3; shot 3-modes; differ 2-menu 3-modes; ok $? "menu opens the mode list"
+t 340 260 3; shot 4-setup; t 1010 834 7; shot 5-battle; adb logcat -d | grep -q "sm: battle"; ok $? "battle starts from the setup screen"
+hold 210 700 330 700 1500; shot 6-moved; for i in 1 2 3 4; do t 1670 770 0; done; t 1870 710 0; t 1700 600 0; t 1874 545 1; shot 7-fight
+adb logcat -d | grep -q "sm: touch input"; ok $? "joystick and buttons reach the fighter"
+adb shell dumpsys audio | grep -A3 -i "players:" | head -4 >> "$R"; adb shell dumpsys audio | grep -iE "state:started" | grep -q "u/pid"; ok $? "audio track is playing"
+adb shell input keyevent KEYCODE_HOME; sleep 3; alive; ok $? "stays alive in the background"
+adb shell am start -n $P/com.godot.game.GodotApp >/dev/null; sleep 5; shot 8-resumed; alive; ok $? "resumes"
+adb logcat -d | grep -q "sm: paused"; ok $? "battle pauses in the background"
+adb shell settings put system user_rotation 3; sleep 3; shot 9-rotated; size 9-rotated; [ "$W" -gt "$H" ]; ok $? "stays landscape after rotating 180 degrees"; adb shell settings put system user_rotation 1
+adb shell input keyevent KEYCODE_BACK; sleep 1; alive; ok $? "back button does not kill the game"
+adb shell am force-stop $P; sleep 1; adb logcat -c; adb shell am start -W -n $P/com.godot.game.GodotApp >/dev/null
+for i in $(seq 40); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done; sleep 3; shot 10-restarted
+adb logcat -d | grep -q "sm: save loaded runs=2"; ok $? "progress is still there after a restart"
+for s in 1080x2400 1440x3120 1200x1920; do adb shell wm size $s; sleep 5; shot "size-$s"; alive; ok $? "screen size $s"; done; adb shell wm size reset
+adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:" | head -1 | tee -a "$R"
+adb logcat -d > "$OUT/logcat.txt"; ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" "$OUT/logcat.txt"; ok $? "no crashes or script errors in the log"
+for f in "$OUT"/*.png; do python3 -c "
+import sys
+try:
+  from PIL import Image; i=Image.open('$f').convert('RGB'); i.thumbnail((1200,1200)); i.save('$f'[:-4]+'.jpg',quality=80)
+except ImportError: pass"; done
+exit $FAIL

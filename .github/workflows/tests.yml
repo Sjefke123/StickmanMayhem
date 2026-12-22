@@ -1,0 +1,26 @@
+name: Tests
+on:
+  push:
+    paths-ignore: ['documentation/**', '*.md']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Godot
+        run: |
+          curl -fsSLo g.zip https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip
+          unzip -q g.zip -d "$HOME/g" && sudo ln -s "$HOME"/g/Godot* /usr/local/bin/godot
+      - name: Project opens cleanly from a fresh clone
+        run: |
+          godot --headless --path game --import 2>&1 | tee import.log
+          ! grep -E 'ERROR|issing' import.log
+      - run: tools/check_scripts.sh
+      - run: tests/run_game_tests.sh
+      - run: node --test tests/backend.test.js
+      - run: node tests/online_test.js

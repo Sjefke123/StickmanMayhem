@@ -29,7 +29,7 @@ func _ready() -> void:
 		var s = load("res://core/game_server.gd").new(); s.name = "Server"; add_child(s); return
 	screens = Screens.new(self); online = OnlineScreen.new(self)
 	Net.message.connect(online.on_message); Net.status.connect(online.on_status); Net.snapshot.connect(func(b): if is_online and match_node: match_node.push_snapshot(b))
-	go("menu")
+	go("menu"); print("sm: menu ready")
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.dispatchEvent(new Event('sm-ready'))", true)
 	var a := OS.get_cmdline_user_args()
 	if a.has("--shots"): add_child(load("res://tests/shots.gd").new())
@@ -115,7 +115,7 @@ func start_battle(cfg: Dictionary, loc: Array, role: int = Match.Role.LOCAL) -> 
 	close_dialog(); _clear_match(); cur_cfg = cfg; locals = loc; is_online = role == Match.Role.CLIENT
 	if screen: screen.queue_free(); screen = null
 	screen_name = "battle"
-	_spawn_match(cfg, role)
+	_spawn_match(cfg, role); print("sm: battle ", cfg.get("mode"), " ", cfg.get("arena"))
 	Sfx.music("boss" if cfg.get("mode") == "boss" else "battle%d" % (1 + absi(hash(cfg.arena)) % 3))
 	hud = Hud.new(); hud.m = match_node; hud.online = is_online; hud.insets = safe(); $HudLayer.add_child(hud)
 	view.banner.connect(hud.banner)
@@ -136,6 +136,7 @@ func _on_over(r: Dictionary) -> void:
 func toggle_pause() -> void:
 	if match_node == null or screen_name != "battle": return
 	paused = not paused
+	if paused: print("sm: paused")
 	if not is_online: get_tree().paused = paused
 	if touch: touch.release_all(); touch.visible = not paused
 	if paused: dialog(screens.pause_menu(match_node, is_online))

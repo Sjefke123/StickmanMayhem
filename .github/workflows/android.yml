@@ -1,0 +1,44 @@
+name: Android device test
+# Installs the committed APKs on Android emulators and plays them with real touch input.
+on:
+  push:
+    paths: ['build/android/**', 'tests/android_test.sh', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: debug-android14, api: 34, apk: StickmanMayhem-debug.apk }
+          - { name: release-android11, api: 30, apk: StickmanMayhem.apk }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install --user pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: tests/android_test.sh build/android/${{ matrix.apk }} out
+      - name: Result
+        if: always()
+        run: cat out/result.txt; grep -E "godot|sm:" out/logcat.txt | tail -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'android-${{ matrix.name }}', path: 'out/*.txt' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-${{ matrix.name }}', path: 'out/*.jpg' }

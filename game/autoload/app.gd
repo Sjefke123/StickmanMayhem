@@ -25,7 +25,6 @@ func apply_settings() -> void:
 	var w := get_window(); var q := int(s.quality)
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if q == 0 else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_size = Vector2i(1600, 900)
-	w.msaa_2d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	OS.low_processor_usage_mode = false
 
 ## Frame rates this screen can show.

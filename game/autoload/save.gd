@@ -22,10 +22,10 @@ const MISSIONS := {
 }
 
 func _ready() -> void:
-	load_all()
+	load_all(); d.runs = int(d.runs) + 1; store(false); print("sm: save loaded runs=", d.runs)
 
 func defaults() -> Dictionary:
-	return {"v": VERSION, "name": "Player%d" % (randi() % 9000 + 1000), "xp": 0, "coins": 200, "cos": CosmeticDB.DEFAULT.duplicate(), "owned": [], "weapons": ["fists", "sword", "dagger", "bow"], "loadout": ["sword", "bow"],
+	return {"v": VERSION, "runs": 0, "name": "Player%d" % (randi() % 9000 + 1000), "xp": 0, "coins": 200, "cos": CosmeticDB.DEFAULT.duplicate(), "owned": [], "weapons": ["fists", "sword", "dagger", "bow"], "loadout": ["sword", "bow"],
 		"stats": {}, "ach": [], "daily": {"day": "", "m": {}, "claimed": [], "login": ""}, "streak": 0, "login_streak": 0, "token": "", "user": "", "updated": 0, "tutorial": false, "seen_version": 0,
 		"settings": {"quality": 2, "fps": 60, "music": 0.7, "sfx": 0.9, "shake": 1.0, "vibrate": true, "lang": "", "numbers": true, "server": "", "show_fps": false, "ctl_scale": 1.0, "ctl_alpha": 0.6, "ctl_pos": {}, "ctl_layout": "two", "autofire": true}}
 

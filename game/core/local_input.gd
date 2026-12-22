@@ -50,5 +50,5 @@ static func read(dev: String, tc: TouchControls) -> Array:
 		if Input.is_joy_button_pressed(p, JOY_BUTTON_LEFT_SHOULDER) or Input.get_joy_axis(p, JOY_AXIS_TRIGGER_LEFT) > .5: b |= Fighter.BLOCK
 		if Input.is_joy_button_pressed(p, JOY_BUTTON_B): b |= Fighter.SPECIAL
 		if Input.is_joy_button_pressed(p, JOY_BUTTON_RIGHT_SHOULDER): b |= Fighter.SWAP
-	if (dev == "touch" or dev == "auto") and tc: x += tc.stick.x; y += tc.stick.y; b |= tc.held
+	if (dev == "touch" or dev == "auto") and tc: x += tc.stick.x; y += tc.stick.y; b |= tc.take()
 	return [clampf(x, -1, 1), clampf(y, -1, 1), b]

@@ -6,5 +6,6 @@ node_modules/
 .env
 *.tmp
 .DS_Store
-/build/linux/
+/build/linux/*.x86_64
 /build/android/*.apks
+/build/windows/*.exe
