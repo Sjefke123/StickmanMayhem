@@ -33,6 +33,7 @@ func _ready() -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.dispatchEvent(new Event('sm-ready'))", true)
 	var a := OS.get_cmdline_user_args()
 	if a.has("--shots"): add_child(load("res://tests/shots.gd").new())
+	elif a.has("--media"): add_child(load("res://tests/media.gd").new())
 	elif a.has("--netbot"): add_child(load("res://tests/net_bot.gd").new())
 	elif not update_checked: _check_update()
 

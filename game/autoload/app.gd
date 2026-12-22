@@ -11,6 +11,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless": return
 	if Save.d.settings.lang == "": Tr.lang = "nl" if OS.get_locale_language() == "nl" else "en"
 	else: Tr.lang = Save.d.settings.lang
+	ThemeDB.fallback_font = UiKit.font_ui; ThemeDB.get_default_theme().default_font = UiKit.font_ui
 	apply_settings()
 
 func is_touch() -> bool:

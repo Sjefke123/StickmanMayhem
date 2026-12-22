@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: debug-android14, api: 34, apk: StickmanMayhem-debug.apk }
-          - { name: release-android11, api: 30, apk: StickmanMayhem.apk }
+          - { name: debug-android14, api: 34, apk: StickmanMayhem-debug.apk, gpu: swangle_indirect }
+          - { name: release-android11, api: 30, apk: StickmanMayhem.apk, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v4
       - name: Allow hardware acceleration
@@ -30,12 +30,15 @@ jobs:
           target: google_apis
           profile: pixel_6
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: tests/android_test.sh build/android/${{ matrix.apk }} out
       - name: Result
         if: always()
         run: cat out/result.txt; grep -E "godot|sm:" out/logcat.txt | tail -60
+      - name: Screens as text (for viewers without artifact access)
+        if: always()
+        run: for f in out/*.jpg; do echo "IMG $(basename "$f") $(base64 -w0 "$f")"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'android-${{ matrix.name }}', path: 'out/*.txt' }
