@@ -11,7 +11,7 @@ Nodig: Android 7.0 of nieuwer, 64-bit ARM, OpenGL ES 3.0.
 
 Is er een nieuwe versie, dan toont het spel een scherm met wat er is veranderd.
 
-- **OK**: het spel downloadt de nieuwe versie, controleert het bestand en opent het installatiescherm van Android. Tik daar op **Bijwerken**. De eerste keer vraagt Android of dit spel updates mag installeren.
+- **OK**: het spel downloadt de nieuwe versie, controleert het bestand en opent het installatiescherm van Android. Tik daar op **Bijwerken**. De eerste keer vraagt Android of dit spel updates mag installeren: tik op **Instellingen** en zet het schuifje aan. Sluit het spel daarna, open het dan opnieuw en tik weer op **OK**. Het downloadt niet nog een keer.
 - **Overslaan**: je speelt gewoon door. Deze versie wordt niet opnieuw aangeboden.
 
 Later toch bijwerken? Kies **Instellingen > Zoek naar updates**. Je voortgang blijft staan. Android vraagt het altijd eerst; het spel installeert niets stiekem.

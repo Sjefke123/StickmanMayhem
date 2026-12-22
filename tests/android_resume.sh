@@ -13,7 +13,7 @@ adb shell wm size 720x1600; adb shell wm density 280; sleep 8
 say "device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
 adb install -r "$APK" 2>&1 | tail -1 | tee -a "$R"; adb logcat -c; adb shell am start -W -n $A >/dev/null
 for _ in $(seq 90); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done
-shown 30 || { say "FAIL  first start"; BAD=1; }
+shown 30 || { say "FAIL  first start"; BAD=1; adb logcat -d -b all > "$OUT/first.txt"; grep -E "am_proc|am_kill|has died|Zygote.*exited|lmkd|killinfo|sm: |Displayed" "$OUT/first.txt" | grep -vE "gms|adservices" | tail -40 | cut -c1-220 | tee -a "$R"; adb shell su 0 dmesg 2>/dev/null | grep -iE "oom|out of memory|killed process|sig(nal)? ?9" | tail -8 | cut -c1-220 | tee -a "$R"; adb shell cat /proc/meminfo | head -3 | tee -a "$R"; }
 for i in $(seq "$N"); do
   p0=$(adb shell pidof $P | tr -d '\r')
   if [ $((i % 3)) = 0 ]; then adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; else adb shell input keyevent KEYCODE_HOME; sleep $((i % 4 + 1)); fi

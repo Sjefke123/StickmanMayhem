@@ -17,10 +17,12 @@ var file := ""
 ## Can this build update itself?
 static func possible() -> bool: return not OS.has_feature("web") and not OS.has_feature("store") and not OS.has_feature("editor")
 
-## Removes what an earlier update left behind.
-static func clean() -> void:
+## Removes downloads. At the start of the game a newer version stays: Android closes the game when the player allows it
+## to install updates, and then nothing has to be downloaded again.
+static func clean(keep_newer := false) -> void:
 	if not possible(): return
-	for f in DirAccess.get_files_at(DIR): DirAccess.remove_absolute(DIR + "/" + f)
+	for f in DirAccess.get_files_at(DIR) if DirAccess.dir_exists_absolute(DIR) else PackedStringArray():
+		if not keep_newer or int(f.get_basename().get_slice("-", 1)) <= App.VERSION_CODE: DirAccess.remove_absolute(DIR + "/" + f)
 	var old := OS.get_executable_path() + ".old"
 	if not OS.has_feature("mobile") and FileAccess.file_exists(old): DirAccess.remove_absolute(old)
 
@@ -30,8 +32,9 @@ func start(r: Dictionary) -> void:
 	var url := str(r.get("url", ""))
 	if not url.begins_with("http"): url = (Api.base if Api.configured() else Api.website).trim_suffix("/") + "/" + url.trim_prefix("/")
 	if str(r.get("sha256", "")).length() != 64: _fail("This update cannot be checked, so it was not installed."); return
-	clean(); DirAccess.make_dir_recursive_absolute(DIR)
 	file = DIR + "/StickmanMayhem-%d%s" % [int(r.version_code), ".apk" if OS.has_feature("android") else ".zip"]
+	if FileAccess.file_exists(file) and FileAccess.get_sha256(file) == str(r.sha256).to_lower(): print("sm: update was already downloaded"); _ready_to_install(); return
+	clean(); DirAccess.make_dir_recursive_absolute(DIR)
 	http = HTTPRequest.new(); http.download_file = file; http.download_chunk_size = 1 << 18; http.use_threads = true; add_child(http); http.request_completed.connect(_done)
 	state = LOADING
 	if http.request(url) != OK: _fail("no_connection")
@@ -50,6 +53,9 @@ func _done(res: int, code: int, _h, _b) -> void:
 	http.queue_free(); http = null
 	if res != HTTPRequest.RESULT_SUCCESS or code != 200: _fail("The download failed. Check your connection and try again."); return
 	if FileAccess.get_sha256(file) != str(rel.sha256).to_lower(): _fail("The file is damaged, so it was not installed. Try again."); return
+	_ready_to_install()
+
+func _ready_to_install() -> void:
 	state = READY; part = 1.0; print("sm: update checked ", rel.version); changed.emit(); install()
 
 func _fail(e: String) -> void:

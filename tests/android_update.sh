@@ -36,10 +36,17 @@ log "sm: update offered 9.9.9" 90; ok $? "the new version is offered in the game
 adb shell input tap 995 534; log "sm: update checked 9.9.9" 60; ok $? "OK downloads and checks the file"
 log "sm: installer opened" 5; sleep 6; shot 2-android-asks
 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a "$R" | grep -qiE "packageinstaller|settings|android/"; ok $? "Android asks, no browser"
-if tapon "Settings"; then sleep 4; shot 3-allow; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; adb shell input keyevent KEYCODE_BACK; sleep 4; fi; shot 4-confirm
+tapon "Settings"; ok $? "Android asks for permission the first time"; sleep 4; tapon "Allow from this source"; sleep 2; shot 3-allow; adb shell input keyevent KEYCODE_BACK; sleep 5
+on() { adb shell dumpsys window | grep mCurrentFocus | grep -q "$1"; }
+if on packageinstaller; then echo "      the installer went on by itself" | tee -a "$R"
+elif on "$P"; then shot 3b-back-in-game; adb shell input tap 995 562; ok $? "back in the game, Install is one tap"; sleep 6
+else # Android closed the game
+  adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: update offered 9.9.9" 60; sleep 5; adb shell input tap 995 534
+  log "sm: update was already downloaded" 15; ok $? "Android closed the game; after reopening nothing is downloaded again"; sleep 6
+fi; shot 4-confirm
 tapon "Update|Install"; ok $? "Android's update button"
 for _ in $(seq 40); do T1=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime | tr -d '\r'); [ "$T0" != "$T1" ] && break; sleep 2; done; [ "$T0" != "$T1" ]; ok $? "Android installed the new version"; shot 5-installed
-adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: menu ready" 60; ok $? "the new version starts"; sleep 3; shot 6-new-version
+adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: menu ready" 60; ok $? "the new version starts"; sleep 3; shot 6-new-version
 adb shell run-as $P cat files/save.json | grep -q Keeper; ok $? "progress is kept"
 adb logcat -d > "$OUT/log.txt"; ! grep -E "FATAL EXCEPTION.*$P|SCRIPT ERROR" "$OUT/log.txt"; ok $? "no errors in the log"
 exit $FAIL

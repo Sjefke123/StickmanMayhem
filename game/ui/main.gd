@@ -46,7 +46,7 @@ func check_update_now() -> void:
 	else: toast(Tr.t("no_connection"), UiKit.RED)
 
 func _check_update() -> void:
-	Updater.clean()
+	Updater.clean(true)
 	update_checked = true
 	var r: Dictionary = await Api.check_update()
 	if not r.is_empty() and int(r.version_code) != int(Save.d.get("skip_update", 0)):

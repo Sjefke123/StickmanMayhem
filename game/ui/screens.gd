@@ -528,6 +528,6 @@ func update_dialog(r: Dictionary) -> Control:
 		match up.state:
 			Updater.IDLE: info.text = T.t("The new version is %d MB. Your progress stays saved.") % ceili(float(r.get("size", 0)) / 1048576.0)
 			Updater.LOADING: info.text = T.t("Downloading: %d%%") % int(up.part * 100); skip.text = T.t("Cancel")
-			Updater.READY: info.text = T.t("Ready. Android asks if you want to install it. The first time you may have to allow this game to install updates.") if OS.has_feature("android") else T.t("Ready. The game restarts."); ok.text = T.t("Install")
+			Updater.READY: info.text = T.t("Ready. Android asks if you want to install it. The first time you have to allow this game to install updates. If the game closes, open it again and tap OK.") if OS.has_feature("android") else T.t("Ready. The game restarts."); ok.text = T.t("Install")
 			Updater.FAILED: info.text = T.t(up.error); ok.text = T.t("Try again")
 	up.changed.connect(draw); draw.call(); return v

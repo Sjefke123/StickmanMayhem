@@ -354,7 +354,7 @@ You have the newest version.|Je hebt de nieuwste versie.
 The new version is %d MB. Your progress stays saved.|De nieuwe versie is %d MB. Je voortgang blijft bewaard.
 Downloading: %d%%|Downloaden: %d%%
 Ready. The game restarts.|Klaar. Het spel start opnieuw.
-Ready. Android asks if you want to install it. The first time you may have to allow this game to install updates.|Klaar. Android vraagt of je wilt installeren. De eerste keer moet je dit spel misschien toestaan om updates te installeren.
+Ready. Android asks if you want to install it. The first time you have to allow this game to install updates. If the game closes, open it again and tap OK.|Klaar. Android vraagt of je wilt installeren. De eerste keer moet je dit spel toestaan om updates te installeren. Sluit het spel, open het dan opnieuw en tik op OK.
 The download failed. Check your connection and try again.|De download is mislukt. Controleer je verbinding en probeer het opnieuw.
 The file is damaged, so it was not installed. Try again.|Het bestand is beschadigd en is niet geïnstalleerd. Probeer het opnieuw.
 This update cannot be checked, so it was not installed.|Deze update kan niet worden gecontroleerd en is niet geïnstalleerd.

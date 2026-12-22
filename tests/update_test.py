@@ -34,7 +34,6 @@ def saved():
     try: return json.load(open(sd+'/save.json'))
     except Exception: return {}
 try:
-    print('save file:',[l for l in open(R+'/game/autoload/save.gd') if 'const PATH' in l][0].strip())
     install(); save(); p=run(); ok(until(lambda:'update offered 9.9.9' in text(),40),'the new version is offered on the menu'); time.sleep(1.5); pic('update-offer')
     key('Return'); ok(until(lambda:saved().get('skip_update')==999,8),'Skip is remembered'); ok(state['hits']==0,'Skip downloads nothing'); p.kill(); p.wait()
     p=run(); ok(until(lambda:'menu ready' in text(),40) and not until(lambda:'update offered' in text(),5),'a skipped version is not offered again'); p.kill(); p.wait()
