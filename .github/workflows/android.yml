@@ -30,7 +30,9 @@ jobs:
         if: matrix.apk == 'from-aab.apk'
         run: |
           curl -fsSLo bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
-          java -jar bt.jar build-apks --mode=universal --bundle=build/android/StickmanMayhem.aab --output=u.apks
+          # Google Play signs the real thing; the emulator only needs a throwaway key.
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 2 -dname CN=test
+          java -jar bt.jar build-apks --mode=universal --bundle=build/android/StickmanMayhem.aab --output=u.apks --ks=t.jks --ks-pass=pass:android --ks-key-alias=t --key-pass=pass:android
           unzip -p u.apks universal.apk > from-aab.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
