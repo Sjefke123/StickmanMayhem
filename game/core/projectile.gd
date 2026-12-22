@@ -10,6 +10,7 @@ const KINDS := {
 	"flame": {"r": 16.0, "grav": -160.0, "life": 0.42, "pierce": true}, "vortex": {"r": 20.0, "grav": 0.0, "life": 2.4, "pierce": true, "pull": 300.0},
 	"boomerang": {"r": 15.0, "grav": 0.0, "life": 1.7, "pierce": true, "returns": true}, "ball": {"r": 18.0, "grav": 500.0, "life": 3.0, "boom": 120.0},
 	"fireball": {"r": 20.0, "grav": 500.0, "life": 3.0, "boom": 100.0}, "shard": {"r": 12.0, "grav": 200.0, "life": 2.2},
+	"rail": {"r": 7.0, "grav": 0.0, "life": 0.6, "pierce": true}, "star": {"r": 13.0, "grav": 260.0, "life": 1.6, "bounce": 0.85}, "ink": {"r": 14.0, "grav": 700.0, "life": 2.0},
 }
 
 var id := 0
@@ -58,6 +59,10 @@ static func draw(c: CanvasItem, k: String, p: Vector2, rot: float, t: float) -> 
 		"vortex":
 			c.draw_circle(p, 300, Color("7a4dff", .05)); c.draw_circle(p, 44, Color("7a4dff", .3)); c.draw_circle(p, 20, Color("0b0416"))
 			for i in 4: c.draw_arc(p, 28 + i * 16, t * (9 - i) + i, t * (9 - i) + i + 2.2, 14, Color("b9a7ff", .8 - i * .17), 4, true)
+		"rail": c.draw_line(p - d * 120, p, Color("19e3ff", .35), 18, true); c.draw_line(p - d * 120, p, Color("19e3ff"), 8, true); c.draw_line(p - d * 110, p, Color.WHITE, 3, true)
+		"star":
+			c.draw_circle(p, 21, Color("ff8fd0", .25)); c.draw_set_transform(p, t * 9); FighterArt._star(c, Vector2.ZERO, 19, Color("14151d")); FighterArt._star(c, Vector2.ZERO, 14.5, Color("ffe95c")); c.draw_set_transform(Vector2.ZERO)
+		"ink": c.draw_line(p - d * 26, p, Color("2b3a8c"), 12, true); c.draw_circle(p, 15, Color("2b3a8c"), true, -1, true); c.draw_circle(p - Vector2(5, 5), 4, Color(1, 1, 1, .55))
 		"boomerang":
 			c.draw_set_transform(p, t * 24); WeaponDB.draw(c, "boomerang", t, 1.1); c.draw_set_transform(Vector2.ZERO)
 

@@ -10,6 +10,8 @@ var data: Dictionary
 var time := 0.0
 var movers: Array = []      # {body, base, d, period, phase, size, vel}
 var vanishers: Array = []   # {body, shape, period, on, phase, rect, active}
+var floors: Array = []      # {body, rect, t (shaking), down (broken)}: only the server decides when they break
+var drifting := false       # rule change: every platform moves
 var hit_cd := {}            # "hazard:fighter" -> time when it may hurt again
 var layers: Array = []
 var front: Node2D
@@ -21,11 +23,15 @@ func setup(arena_id: String, m: Node) -> void:
 	id = arena_id
 	data = ArenaDB.get_a(id)
 	match_ref = m
+	if drifting: _drift()
+	for s in data.get("collapse", []):
+		var b := _make_body(Rect2(s[0], s[1], s[2], s[3]), true, false)
+		floors.append({"body": b, "rect": Rect2(s[0], s[1], s[2], s[3]), "t": -1.0, "down": 0.0})
 	for s in data.solids:
 		_make_body(Rect2(s[0], s[1], s[2], s[3]), s[4] == "oneway", false)
 	for s in data.movers:
-		var b := _make_body(Rect2(0, 0, s[2], s[3]), true, true)
-		movers.append({"body": b, "base": Vector2(s[0], s[1]), "d": Vector2(s[4], s[5]), "period": s[6], "phase": s[7], "size": Vector2(s[2], s[3]), "vel": Vector2.ZERO})
+		var b := _make_body(Rect2(0, 0, s[2], s[3]), s.size() < 9, true)
+		movers.append({"solid": s.size() > 8, "body": b, "base": Vector2(s[0], s[1]), "d": Vector2(s[4], s[5]), "period": s[6], "phase": s[7], "size": Vector2(s[2], s[3]), "vel": Vector2.ZERO})
 	for s in data.vanish:
 		var b := _make_body(Rect2(s[0], s[1], s[2], s[3]), true, false)
 		vanishers.append({"body": b, "period": s[4], "on": s[5], "phase": s[6], "rect": Rect2(s[0], s[1], s[2], s[3]), "active": true, "left": 1.0})
@@ -51,6 +57,38 @@ func _make_body(r: Rect2, oneway: bool, kinematic: bool) -> PhysicsBody2D:
 	b.position = r.position
 	add_child(b)
 	return b
+
+## Turns every platform you can jump through into a slowly moving one.
+func _drift() -> void:
+	data = data.duplicate(true)
+	var keep := []; var n := 0
+	for s in data.solids:
+		if s[4] == "oneway": data.movers.append([s[0], s[1], s[2], s[3], 95.0 if n % 2 == 0 else 0.0, 0.0 if n % 2 == 0 else 62.0, 6.0 + n, n * 0.3]); n += 1
+		else: keep.append(s)
+	data.solids = keep
+
+## Authority only: floors start to shake when somebody stands on them, break, and return after five seconds.
+func tick_floors(dt: float, fighters: Array) -> void:
+	for f in floors:
+		if f.down > 0.0:
+			f.down -= dt
+			if f.down <= 0.0: f.body.collision_layer = 8; f.t = -1.0
+		elif f.t >= 0.0:
+			f.t -= dt
+			if f.t < 0.0: f.down = 5.0; f.body.collision_layer = 0; match_ref.fx("crumble", f.rect.get_center(), {})
+		else:
+			for q in fighters: if q.grounded and q.ground_obj == f.body: f.t = 0.8; break
+
+func reset_floors() -> void:
+	for f in floors: f.t = -1.0; f.down = 0.0; f.body.collision_layer = 8
+
+func floor_mask() -> int:
+	var m := 0
+	for i in floors.size(): m |= (1 << i if floors[i].down <= 0.0 else 0) | (256 << i if floors[i].t >= 0.0 else 0)
+	return m
+
+func set_floor_mask(m: int) -> void:
+	for i in floors.size(): floors[i].down = 0.0 if m & (1 << i) else 1.0; floors[i].t = 0.5 if m & (256 << i) else -1.0
 
 ## Moves the arena clock forward and updates platforms.
 func advance(dt: float) -> void:
@@ -121,6 +159,22 @@ func falling_state(h: Dictionary) -> Array:
 	var ft := f - warn
 	return [Vector2(x, -560 + 0.5 * 2600.0 * ft * ft), 1.0, true]
 
+## Factory press: height of the plate above the floor, and whether it is on its way down.
+func press_state(h: Dictionary) -> Array:
+	var f := _pulse(h)
+	if f < 0.62: return [230.0, false, f > 0.42]
+	if f < 0.68: return [230.0 * (1.0 - (f - 0.62) / 0.06), true, false]
+	if f < 0.76: return [0.0, false, false]
+	return [230.0 * smoothstep(0.76, 1.0, f), false, false]
+
+func dart_state(h: Dictionary) -> Array:
+	var f := _pulse(h) * float(h.period)
+	if f < 0.7: return [Vector2(h.x, h.y), false, f / 0.7]
+	return [Vector2(h.x + h.dir * (f - 0.7) * 1300.0, h.y), true, 1.0]
+
+func cart_pos(h: Dictionary) -> Vector2:
+	return Vector2(h.x + h.dx * sin(TAU * time / h.period), h.y - 30)
+
 func cannon_state(h: Dictionary) -> Array:
 	var n := int(floor(time / h.period))
 	var f: float = time - n * h.period
@@ -172,6 +226,19 @@ func apply_hazards(f: Node) -> void:
 			"saw":
 				if _near(f, saw_pos(h), h.r + 6.0) and _ready_to_hit(i, f, 0.6):
 					f.take_hit(16, (p - saw_pos(h)).normalized() * 800.0, "bleed", null, saw_pos(h))
+			"press":
+				var s := press_state(h)
+				if s[1] and absf(p.x - h.x) < h.w * 0.5 + 14.0 and p.y < h.y and p.y > h.y - 260.0 and p.y - 60.0 * f.size < h.y - s[0] + 10.0 - 60.0 and _ready_to_hit(i, f, 1.0):
+					f.take_hit(24, Vector2(signf(p.x - h.x + 0.1) * 620.0, -260.0), "none", null, Vector2(p.x, h.y - s[0]))
+					match_ref.fx("slam", Vector2(p.x, h.y - 40))
+			"dart":
+				var s := dart_state(h)
+				if s[1] and absf(s[0].x) < absf(h.x) + 40 and _near(f, s[0], 9.0) and _ready_to_hit(i, f, 1.0):
+					if f.blocking and f.dir == -h.dir: match_ref.fx("block", s[0])
+					else: f.take_hit(10, Vector2(h.dir * 420.0, -180.0), "bleed", null, s[0])
+			"cart":
+				if _near(f, cart_pos(h), 40.0) and _ready_to_hit(i, f, 0.8):
+					f.take_hit(15, Vector2(cos(TAU * time / h.period) * 760.0, -560.0), "none", null, cart_pos(h))
 			"ghost":
 				if _near(f, ghost_pos(h), 34.0) and _ready_to_hit(i, f, 1.4):
 					f.take_hit(9, (p - ghost_pos(h)).normalized() * 420.0, "freeze", null, ghost_pos(h))
@@ -214,6 +281,14 @@ func danger_at(p: Vector2) -> bool:
 				if saw_pos(h).distance_to(p) < 130: return true
 			"ghost":
 				if ghost_pos(h).distance_to(p) < 120: return true
+			"press":
+				var ph := _pulse(h)
+				if ph > 0.42 and ph < 0.72 and absf(p.x - h.x) < h.w * 0.5 + 40.0 and p.y > h.y - 260.0: return true
+			"dart":
+				var s := dart_state(h)
+				if s[2] > 0.2 and absf(p.y - h.y) < 70 and (s[0].x - p.x) * h.dir < 0.0 and absf(s[0].x - p.x) < 420: return true
+			"cart":
+				if cart_pos(h).distance_to(p) < 150: return true
 			"falling":
 				var s := falling_state(h)
 				if absf(s[0].x - p.x) < 55 and s[0].y < p.y: return true
@@ -227,6 +302,9 @@ func danger_at(p: Vector2) -> bool:
 func ground_below(x: float, y: float, depth: float) -> bool:
 	for s in data.solids:
 		if x > s[0] and x < s[0] + s[2] and s[1] > y - 20 and s[1] < y + depth: return true
+	for f in floors:
+		var r: Rect2 = f.rect
+		if f.down <= 0.0 and f.t < 0.0 and x > r.position.x and x < r.end.x and r.position.y > y - 20 and r.position.y < y + depth: return true
 	for m in movers:
 		var q: Vector2 = m.body.position
 		if x > q.x and x < q.x + m.size.x and q.y > y - 20 and q.y < y + depth: return true

@@ -27,6 +27,17 @@ const ART := {
 	"tesla": Rect2(-18, -23, 80, 49),
 	"gravhammer": Rect2(-18, -48, 121, 96),
 	"gravgun": Rect2(-18, -28, 88, 55),
+	"bat": Rect2(-21, -14, 89, 31),
+	"staff": Rect2(-66, -9, 161, 21),
+	"shield": Rect2(-7, -39, 41, 81),
+	"duals": Rect2(-17, -16, 82, 34),
+	"gianthammer": Rect2(-26, -50, 137, 104),
+	"laserblade": Rect2(-21, -31, 99, 63),
+	"railgun": Rect2(-28, -24, 97, 50),
+	"starwand": Rect2(-19, -27, 87, 55),
+	"fish": Rect2(-26, -27, 91, 49),
+	"pan": Rect2(-22, -24, 89, 50),
+	"pencil": Rect2(-29, -11, 142, 24),
 	"crate": Rect2(-28, -28, 57, 59),
 	"barrel": Rect2(-24, -30, 49, 65),
 	"iceblock": Rect2(-36, -36, 73, 77),
@@ -35,7 +46,7 @@ const ART := {
 
 static var _tex := {}
 
-static func draw(c: CanvasItem, id: String, s: float = 1.0) -> void:
+static func draw(c: CanvasItem, id: String, s: float = 1.0, tint := Color.WHITE) -> void:
 	if not _tex.has(id): _tex[id] = load("res://assets/items/%s.png" % id)
 	var r: Rect2 = ART[id]
-	c.draw_texture_rect(_tex[id], Rect2(r.position * s, r.size * s), false)
+	c.draw_texture_rect(_tex[id], Rect2(r.position * s, r.size * s), false, tint)

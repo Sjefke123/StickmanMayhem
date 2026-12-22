@@ -34,10 +34,28 @@ const ALL := {
 	"tesla": {"name": "Tesla Coilgun", "cat": "elemental", "swing": "shoot", "dmg": 12, "heavy": 20, "cd": 0.72, "reach": 36, "kb": 0.5, "fx": "shock", "weight": 0.35, "color": "7db4ff", "draw": "gun", "proj": "arc", "speed": 0, "ammo": 10, "unlock": [13, 1900]},
 	"gravhammer": {"name": "Singularity Maul", "cat": "elemental", "swing": "overhead", "dmg": 15, "heavy": 26, "cd": 0.82, "reach": 60, "kb": 1.7, "fx": "gravity", "weight": 0.7, "color": "a06bff", "draw": "hammer", "unlock": [14, 2200]},
 	"gravgun": {"name": "Vortex Projector", "cat": "elemental", "swing": "shoot", "dmg": 10, "heavy": 16, "cd": 1.30, "reach": 40, "kb": 0.2, "fx": "gravity", "weight": 0.4, "color": "7a4dff", "draw": "gun", "proj": "vortex", "speed": 520, "ammo": 5, "unlock": [15, 2600]},
+	"bat": {"name": "Slugger Bat", "cat": "melee", "swing": "slash", "dmg": 11, "heavy": 20, "cd": 0.48, "reach": 60, "kb": 1.75, "fx": "none", "weight": 0.3, "color": "d9a05f", "reflect": true, "unlock": [2, 180]},
+	"staff": {"name": "Monk Staff", "cat": "melee", "swing": "spin", "dmg": 9, "heavy": 17, "cd": 0.40, "reach": 88, "kb": 1.0, "fx": "none", "weight": 0.2, "color": "c98b4b", "unlock": [3, 260]},
+	"shield": {"name": "Bulwark", "cat": "melee", "swing": "thrust", "dmg": 9, "heavy": 17, "cd": 0.46, "reach": 24, "kb": 1.7, "fx": "none", "weight": 0.4, "color": "4a90d9", "unlock": [4, 420]},
+	"duals": {"name": "Twin Sabres", "cat": "melee", "swing": "slash", "dmg": 8, "heavy": 21, "cd": 0.25, "reach": 54, "kb": 0.7, "fx": "bleed", "weight": 0.25, "color": "ffd75e", "dual": true, "unlock": [8, 900]},
+	"gianthammer": {"name": "Skull Quaker", "cat": "melee", "swing": "overhead", "dmg": 24, "heavy": 40, "cd": 1.10, "reach": 84, "kb": 2.5, "fx": "none", "weight": 1.0, "color": "ffbf2b", "quake": true, "unlock": [12, 1600]},
+	"laserblade": {"name": "Photon Edge", "cat": "elemental", "swing": "slash", "dmg": 14, "heavy": 24, "cd": 0.36, "reach": 72, "kb": 0.75, "fx": "burn", "weight": 0.1, "color": "4dffb8", "reflect": true, "unlock": [16, 2800]},
+	"railgun": {"name": "Longshot Rail", "cat": "ranged", "swing": "shoot", "dmg": 27, "heavy": 40, "cd": 1.35, "reach": 52, "kb": 1.5, "fx": "shock", "weight": 0.5, "color": "19e3ff", "proj": "rail", "speed": 3200, "ammo": 5, "unlock": [17, 3200]},
+	"starwand": {"name": "Wishing Wand", "cat": "elemental", "swing": "shoot", "dmg": 11, "heavy": 18, "cd": 0.50, "reach": 40, "kb": 0.9, "fx": "none", "weight": 0.1, "color": "ff8fd0", "proj": "star", "speed": 900, "ammo": 16, "unlock": [10, 1300]},
+	"fish": {"name": "Angry Trout", "cat": "secret", "swing": "slash", "dmg": 12, "heavy": 22, "cd": 0.34, "reach": 56, "kb": 1.9, "fx": "none", "weight": 0.15, "color": "8fd3c8", "secret": true, "unlock": [99, 0]},
+	"pan": {"name": "Sunday Pan", "cat": "secret", "swing": "overhead", "dmg": 15, "heavy": 27, "cd": 0.46, "reach": 46, "kb": 1.9, "fx": "none", "weight": 0.3, "color": "5a6072", "reflect": true, "secret": true, "unlock": [99, 0]},
+	"pencil": {"name": "The Pencil", "cat": "secret", "swing": "thrust", "dmg": 15, "heavy": 26, "cd": 0.40, "reach": 104, "kb": 1.2, "fx": "bleed", "weight": 0.15, "color": "ffd23a", "secret": true, "unlock": [99, 0]},
 }
 
 static func ids() -> Array:
 	return ALL.keys()
+
+## Weapons that may turn up anywhere; the secret ones have to be found.
+static func fair() -> Array:
+	return ALL.keys().filter(func(k): return not ALL[k].has("secret"))
+
+static func secrets() -> Array:
+	return ALL.keys().filter(func(k): return ALL[k].has("secret"))
 
 static func get_w(id: String) -> Dictionary:
 	return ALL.get(id, ALL["fists"])
@@ -50,10 +68,15 @@ static func by_index(i: int) -> String:
 	return k[clampi(i, 0, k.size() - 1)]
 
 ## Draws a weapon with its grip at the origin, pointing along +X. Used in fights, menus and icons.
-static func draw(c: CanvasItem, id: String, t: float = 0.0, s: float = 1.0) -> void:
+static func draw(c: CanvasItem, id: String, t: float = 0.0, s: float = 1.0, skin := "none") -> void:
 	if not ItemArt.ART.has(id): return
 	var w := get_w(id); var l: float = float(w.reach) * s
-	ItemArt.draw(c, id, s)
+	ItemArt.draw(c, id, s, skin_color(skin, t))
+	match skin:
+		"gold", "ice", "neon":
+			var k := fmod(t * .6, 1.0); FighterArt._star(c, Vector2(l * (.25 + k * .7), sin(k * 9) * 5 * s), sin(k * PI) * 6.5 * s, Color(1, 1, 1, .9))
+		"lava":
+			for i in 3: var k := fmod(t + i * .33, 1.0); c.draw_circle(Vector2(l * (.3 + .25 * i), (-6 - k * 16) * s), (1 - k) * 4 * s, Color("ff7a2e", 1 - k))
 	# moving light on the elemental weapons
 	match id:
 		"flamesword", "flamer":
@@ -61,11 +84,24 @@ static func draw(c: CanvasItem, id: String, t: float = 0.0, s: float = 1.0) -> v
 				var k := fmod(t * 1.7 + i * .25, 1.0); var x := l * (.3 + .2 * i) if id == "flamesword" else l * (1.0 + k * .3)
 				c.draw_circle(Vector2(x, (-8 - k * 18) * s if id == "flamesword" else sin(t * 9 + i * 2) * 5 * s), (1 - k) * 4.5 * s, Color("ffc23a", 1 - k))
 		"stormspear": _zig(c, Vector2(l * .45, 0), Vector2(l * 1.05, 0), t, Color("fff6a8"), 2 * s)
+		"laserblade": c.draw_line(Vector2(8 * s, 0), Vector2(l, 0), Color("4dffb8", .22 + .08 * sin(t * 30)), 17 * s, true)
+		"starwand": FighterArt._star(c, Vector2(l, 0), (11 + sin(t * 6) * 2.5) * s, Color("ffe95c"))
+		"railgun": c.draw_circle(Vector2(l * .98, 0), (3 + sin(t * 12) * 1.5) * s, Color("d9fcff"))
 		"tesla": _zig(c, Vector2(l * .3, -10 * s), Vector2(l, 0), t, Color("dcebff"), 2 * s)
 		"iceblade", "froststaff":
 			for i in 3:
 				var k := fmod(t * .8 + i * .33, 1.0); c.draw_circle(Vector2(l * (.45 + i * .25), (8 + k * 14) * s), (1 - k) * 2.6 * s, Color("ffffff", 1 - k))
 		"gravhammer", "gravgun": c.draw_arc(Vector2(l * (.92 if id == "gravhammer" else 1.0), 0), ((17 if id == "gravhammer" else 11) + sin(t * 6) * 2) * s, t * 4, t * 4 + 4.2, 18, Color("c9a8ff"), 2.4 * s, true)
+
+## Tint of a weapon skin. Above 1 makes it glow.
+static func skin_color(skin: String, t := 0.0) -> Color:
+	match skin:
+		"gold": return Color(1.5, 1.15, .35)
+		"ice": return Color(.6, 1.1, 1.5)
+		"lava": return Color(1.5, .55, .35)
+		"shadow": return Color(.28, .22, .4)
+		"neon": return Color.from_hsv(fmod(t * .25, 1.0), .55, 1.35)
+	return Color.WHITE
 
 static func _poly(c: CanvasItem, pts: Array, fill: Color, line: Color) -> void:
 	var p := PackedVector2Array(pts)

@@ -4,6 +4,8 @@ extends RefCounted
 ## solids  [x, y, w, h, kind]            kind: solid | oneway
 ## movers  [x, y, w, h, dx, dy, period, phase]
 ## vanish  [x, y, w, h, period, on_fraction, phase]
+## collapse [x, y, w, h]                 a floor that breaks when somebody stands on it and comes back later
+## level   player level that unlocks it   secret  has to be discovered
 ## hazards are pure functions of match time, so every client sees exactly what the server simulates.
 
 const ALL := {
@@ -82,12 +84,71 @@ const ALL := {
 		"sky": ["12141f", "2a3050"], "body": "2c3350", "trim": "ffc400", "style": "training", "gravity": 1700.0, "grip": 1.0,
 		"solids": [[-800, 300, 1600, 400, "solid"], [-840, -500, 40, 1200, "solid"], [800, -500, 40, 1200, "solid"], [-420, 140, 240, 22, "oneway"], [180, 140, 240, 22, "oneway"]],
 		"movers": [], "vanish": [], "hazards": [], "props": [["crate", -600, 270], ["crate", -600, 220], ["barrel", 600, 270]], "spawns": [[-250, 230], [250, 230], [-500, 230], [500, 230]]},
+	"classic": {
+		"name": "Rooftop Dojo", "blurb": "Two platforms, a trampoline and nobody to blame but yourself.",
+		"sky": ["2f6f8f", "ffd9a0"], "body": "6b3f2a", "trim": "e0483c", "style": "classic", "gravity": 1700.0, "grip": 1.0,
+		"solids": [[-600, 300, 1200, 400, "solid"], [-430, 140, 240, 22, "oneway"], [190, 140, 240, 22, "oneway"], [-120, -10, 240, 22, "oneway"]],
+		"movers": [], "vanish": [], "hazards": [{"t": "bounce", "x": -45, "y": 300, "w": 90}],
+		"props": [["crate", -500, 270], ["crate", 500, 270]], "spawns": [[-380, 230], [380, 230], [-310, 80], [310, 80]]},
+	"neon": {
+		"name": "Neon Heights", "blurb": "Hover platforms, glass that cracks and a laser grid.", "level": 3,
+		"sky": ["0a0620", "57209a"], "body": "1b1436", "trim": "ff3fb4", "style": "neon", "gravity": 1600.0, "grip": 0.9,
+		"solids": [[-640, 300, 420, 400, "solid"], [220, 300, 420, 400, "solid"], [-110, -90, 220, 20, "oneway"]],
+		"movers": [[-560, 110, 180, 20, 0, 60, 6.0, 0.0], [380, 110, 180, 20, 0, 60, 6.0, 0.5]], "vanish": [],
+		"collapse": [[-220, 300, 110, 22], [-110, 300, 110, 22], [0, 300, 110, 22], [110, 300, 110, 22]],
+		"hazards": [{"t": "laser", "x1": -900, "y1": 60, "x2": 900, "y2": 60, "period": 8.0, "on": 0.12, "phase": 0.0}, {"t": "bounce", "x": -600, "y": 300, "w": 76}, {"t": "bounce", "x": 524, "y": 300, "w": 76}],
+		"props": [["barrel", -300, 270], ["barrel", 300, 270]], "spawns": [[-450, 230], [450, 230], [-330, 230], [330, 230]]},
+	"industrial": {
+		"name": "Gearworks", "blurb": "Watch the presses. They do not watch you.", "level": 5,
+		"sky": ["1d1512", "a8502a"], "body": "46413f", "trim": "ffbf2b", "style": "industrial", "gravity": 1700.0, "grip": 1.0,
+		"solids": [[-700, 300, 1400, 400, "solid"], [-660, 120, 210, 24, "oneway"], [450, 120, 210, 24, "oneway"], [-130, 60, 260, 24, "oneway"]],
+		"movers": [[-60, 240, 120, 60, 170, 0, 7.0, 0.0, "solid"]], "vanish": [],
+		"hazards": [{"t": "press", "x": -340, "w": 120, "y": 300, "period": 5.0, "phase": 0.0}, {"t": "press", "x": 340, "w": 120, "y": 300, "period": 5.0, "phase": 0.5}, {"t": "conveyor", "x": -700, "y": 300, "w": 300, "speed": 190.0}, {"t": "conveyor", "x": 400, "y": 300, "w": 300, "speed": -190.0}],
+		"props": [["barrel", -560, 80], ["barrel", 560, 80], ["crate", 0, 20]], "spawns": [[-560, 230], [560, 230], [-560, 60], [560, 60]]},
+	"underground": {
+		"name": "Deep Vein Mine", "blurb": "Rotten planks, falling rock and a runaway cart.", "level": 7,
+		"sky": ["0d0b14", "3a2c4a"], "body": "3f3444", "trim": "8a6a4a", "style": "underground", "gravity": 1700.0, "grip": 1.0,
+		"solids": [[-720, 300, 480, 400, "solid"], [240, 300, 480, 400, "solid"], [-240, 400, 480, 300, "solid"], [-620, 130, 200, 24, "oneway"], [420, 130, 200, 24, "oneway"]],
+		"movers": [], "vanish": [],
+		"collapse": [[-240, 200, 120, 20], [-120, 200, 120, 20], [0, 200, 120, 20], [120, 200, 120, 20], [-90, 20, 180, 20]],
+		"hazards": [{"t": "cart", "x": 0, "y": 400, "dx": 190, "period": 5.0}, {"t": "falling", "look": "rock", "period": 3.4, "xs": [-560, -300, 0, 300, 560], "floor": 300, "fx": "none", "dmg": 15}],
+		"props": [["crate", -640, 270], ["barrel", 640, 270]], "spawns": [[-500, 230], [500, 230], [-520, 70], [520, 70]]},
+	"temple": {
+		"name": "Temple of Echoes", "blurb": "Dart traps in the walls and a bridge that crumbles.", "level": 9,
+		"sky": ["10302e", "d8b25a"], "body": "7a6a48", "trim": "3fc7a0", "style": "temple", "gravity": 1700.0, "grip": 1.0,
+		"solids": [[-700, 300, 430, 400, "solid"], [270, 300, 430, 400, "solid"], [-270, 460, 540, 240, "solid"], [-700, 100, 130, 200, "solid"], [570, 100, 130, 200, "solid"], [-420, 110, 170, 22, "oneway"], [250, 110, 170, 22, "oneway"]],
+		"movers": [[-90, -30, 180, 22, 0, 70, 7.0, 0.0]], "vanish": [],
+		"collapse": [[-270, 300, 108, 24], [-162, 300, 108, 24], [-54, 300, 108, 24], [54, 300, 108, 24], [162, 300, 108, 24]],
+		"hazards": [{"t": "spikes", "x": -240, "y": 460, "w": 480}, {"t": "dart", "x": -570, "y": 235, "dir": 1, "period": 4.0, "phase": 0.0}, {"t": "dart", "x": 570, "y": 235, "dir": -1, "period": 4.0, "phase": 0.5}, {"t": "dart", "x": -570, "y": 60, "dir": 1, "period": 6.0, "phase": 0.25}],
+		"props": [["pillar", -480, 230], ["pillar", 480, 230]], "spawns": [[-400, 230], [400, 230], [-630, 40], [630, 40]]},
+	"colosseum": {
+		"name": "The Grand Pit", "blurb": "The crowd wants a show. Sliding blocks give it one.", "level": 11,
+		"sky": ["5a8fd0", "ffe6b0"], "body": "b08a5a", "trim": "f2d9a0", "style": "colosseum", "gravity": 1700.0, "grip": 1.0,
+		"solids": [[-740, 300, 1480, 400, "solid"], [-740, 170, 90, 130, "solid"], [650, 170, 90, 130, "solid"], [-110, 60, 220, 24, "oneway"]],
+		"movers": [[-420, 170, 110, 26, 0, 60, 5.0, 0.0], [310, 170, 110, 26, 0, 60, 5.0, 0.5], [-250, 262, 76, 38, 110, 0, 6.0, 0.25, "solid"]], "vanish": [],
+		"hazards": [{"t": "saw", "x": 0, "y": 300, "dx": 560, "dy": 0, "period": 13.0, "r": 26}],
+		"props": [["pillar", -560, 230], ["pillar", 560, 230], ["barrel", 0, 20]], "spawns": [[-480, 230], [480, 230], [-360, 100], [360, 100]]},
+	"sketch": {
+		"name": "The Margin", "blurb": "A page nobody was meant to find. Mind the ink.", "secret": true,
+		"sky": ["fbf7ea", "f3eeda"], "body": "fbf7ea", "trim": "2b3a8c", "style": "sketch", "gravity": 1500.0, "grip": 1.0,
+		"solids": [[-660, 300, 1320, 400, "solid"], [-470, 130, 220, 22, "oneway"], [250, 130, 220, 22, "oneway"]],
+		"movers": [[-150, 0, 300, 22, 230, 0, 8.0, 0.0]], "vanish": [],
+		"collapse": [[-520, -30, 130, 20], [390, -30, 130, 20]],
+		"hazards": [{"t": "falling", "look": "ink", "period": 2.6, "xs": [-520, -260, 0, 260, 520], "floor": 300, "fx": "none", "dmg": 11}, {"t": "bounce", "x": -640, "y": 300, "w": 80}, {"t": "bounce", "x": 560, "y": 300, "w": 80}],
+		"props": [["crate", -60, 270], ["crate", 60, 270], ["crate", 0, 220]], "spawns": [[-420, 230], [420, 230], [-360, 70], [360, 70]]},
 }
 
 static func ids(with_training := false) -> Array:
 	var k := ALL.keys()
 	if not with_training: k.erase("training")
 	return k
+
+## Arenas for quick random picks: everything except the hidden one and those the player still has to unlock.
+static func open_ids(level: int, secret := false) -> Array:
+	return ids().filter(func(i): return level >= int(ALL[i].get("level", 1)) and (secret or not ALL[i].get("secret", false)))
+
+static func locked(id: String, level: int, secret: bool) -> bool:
+	return level < int(ALL[id].get("level", 1)) or ALL[id].get("secret", false) and not secret
 
 static func get_a(id: String) -> Dictionary:
 	return ALL.get(id, ALL["volcano"])

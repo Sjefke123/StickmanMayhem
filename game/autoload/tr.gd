@@ -1,6 +1,7 @@
 extends Node
 ## Translations. English text is the key; add a dictionary to support another language.
 var lang := "en"
+var more := {}
 const LANGS := {"en": "English", "nl": "Nederlands"}
 const EN := {"no_server": "Online play is not set up in this build. Enter a server address in Settings.", "no_connection": "Could not reach the server. Check your connection and try again."}
 const NL := {
@@ -25,5 +26,8 @@ const NL := {
 	"Hold jump to jump higher, tap for a small hop. Down makes you fall faster.": "Houd springen vast om hoger te springen, tik voor een sprongetje. Omlaag laat je sneller vallen.", "Block while running is a dodge straight through your opponent.": "Blokkeren tijdens het rennen is een duikrol dwars door je tegenstander.", "Three light attacks in a row: the third hits hard.": "Drie gewone slagen achter elkaar: de derde komt hard aan.", "Slide down a wall and press jump to leap away from it.": "Glijd langs een muur en druk op springen om je af te zetten.", "Knocked down? Press jump to get up sooner.": "Omgeslagen? Druk op springen om sneller op te staan.", "About": "Over",
 }
 func t(k: String) -> String:
-	if lang == "nl" and NL.has(k): return NL[k]
+	if lang == "nl":
+		if NL.has(k): return NL[k]
+		if more.is_empty(): more = load("res://autoload/tr_nl.gd").table()
+		if more.has(k): return more[k]
 	return EN.get(k, k)

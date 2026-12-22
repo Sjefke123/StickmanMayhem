@@ -56,6 +56,11 @@ func _run() -> void:
 		"arenas": await arenas(Array(a[1].split(",")) if a.size() > 1 else ArenaDB.ids(true))
 		"bosses": await bosses()
 		"survival": await survival()
+		"moves": await moves()
+		"modes": await modes()
+		"rules": await rules()
+		"progress": progress()
+		"stress": await stress()
 	print("%s: %d checks, %d failed" % [sec, ran, fails])
 	quit(1 if fails else 0)
 
@@ -200,3 +205,117 @@ func weapons() -> void:
 		print("  %-10s %-5s dmg %.1f" % [q[0], "heavy" if q[1] else "light", b.stats.taken])
 		check(b.stats.taken > 0, "weapon %s heavy=%s hits" % [q[0], q[1]]); check(sane(q[2]), "weapon %s sane" % q[0])
 
+
+## Two humans on the training floor, facing each other at the given distance.
+func duel(gap: float, la := ["fists", "fists"], lb := ["fists", "fists"], extra := {}) -> Match:
+	var c := {"arena": "training", "fighters": [human(0, la), human(1, lb)], "items": false}; c.merge(extra)
+	var m := mk(c)
+	await frames(185)
+	m.fighters[0].teleport(Vector2(-60, 215)); m.fighters[1].teleport(Vector2(-60 + gap, 215)); m.fighters[0].dir = 1.0; m.fighters[1].dir = -1.0
+	await frames(3)
+	return m
+
+func press(m: Match, b: int, x := 0.0, y := 0.0, n := 34) -> void:
+	for i in n: m.fighters[0].feed(x, y, b if i < 4 else 0); m.fighters[1].feed(0, 0, 0); await physics_frame
+
+func moves() -> void:
+	# every special attack hits and does what it should
+	for q in [["sweep", Fighter.ATTACK, 1.0], ["uppercut", Fighter.HEAVY, -1.0]]:
+		var m := await duel(62); await press(m, q[1], 0.0, q[2])
+		var b: Fighter = m.fighters[1]; check(m.fighters[0].stats.get(q[0], 0) > 0 and b.stats.taken > 0, "%s hits" % q[0]); check(b.limp or b.torso.position.y < 190, "%s knocks over" % q[0]); m.get_parent().queue_free()
+	var m := await duel(230)
+	for i in 50: m.fighters[0].feed(1, 0, Fighter.JUMP if i < 5 else (Fighter.HEAVY if i in [9, 10, 11] else 0)); await physics_frame
+	check(m.fighters[0].stats.get("flykick", 0) > 0, "flying kick hits"); m.get_parent().queue_free()
+	# shove
+	m = await duel(62); var bx: float = m.fighters[1].torso.position.x
+	for i in 40: m.fighters[0].feed(0, 0, Fighter.BLOCK | (Fighter.ATTACK if i in [6, 7, 8] else 0)); await physics_frame
+	check(m.fighters[1].torso.position.x - bx > 40, "push moves the other"); m.get_parent().queue_free()
+	# grab and throw
+	m = await duel(48); check(m.fighters[0].context() == "grab", "action button offers a grab"); await press(m, Fighter.GRAB, 0, 0, 14)
+	check(m.fighters[0].holding == m.fighters[1] and m.fighters[0].context() == "throw", "grab holds the other"); bx = m.fighters[1].torso.position.x
+	await press(m, Fighter.GRAB, 1.0, -0.3, 40); check(m.fighters[0].holding == null and m.fighters[1].torso.position.x - bx > 150, "throw sends the other flying"); check(m.fighters[1].stats.taken > 0, "throw hurts"); check(sane(m), "throw sane"); m.get_parent().queue_free()
+	# struggling free
+	m = await duel(48); await press(m, Fighter.GRAB, 0, 0, 6); var held := 0
+	while m.fighters[0].holding and held < 120: m.fighters[0].feed(0, 0, 0); m.fighters[1].feed(0, 0, Fighter.JUMP if held % 6 < 3 else 0); await physics_frame; held += 1
+	check(held < 62, "pressing buttons breaks a grab"); m.get_parent().queue_free()
+	# weapons: throw, hit, stay on the floor, change owner
+	m = await duel(330, ["hammer", "fists"]); check(m.fighters[0].context() == "throw", "action button offers a throw"); await press(m, Fighter.GRAB, 0, 0, 50)
+	check(m.fighters[0].weapon == "fists", "thrown weapon leaves the hand"); check(m.fighters[1].stats.taken > 5, "thrown weapon hurts"); check(m.drops.size() == 1 and not m.drops[0].hot, "thrown weapon stays in the world")
+	if m.drops.size(): m.drops[0].pos = Vector2(200, 270); m.drops[0].wait = 0.0; m.fighters[1].limp_t = 0.0; await frames(40); m.fighters[1].teleport(Vector2(200, 215)); await frames(20)
+	check(m.fighters[1].weapon == "hammer", "the other can take the weapon"); m.get_parent().queue_free()
+	m = await duel(600, ["sword", "bow"]); var d := m._new_drop("axe", Vector2(-60, 270), Vector2.ZERO, 12.0); await frames(12); check(d.ground, "weapon lies on the floor"); check(m.fighters[0].context() == "pick" and m.fighters[0].weapon == "sword", "an armed fighter chooses"); await press(m, Fighter.GRAB, 0, 0, 6)
+	check(m.fighters[0].weapon == "axe" and m.drops.any(func(q): return q.w == "sword"), "swap puts the old weapon down"); m.get_parent().queue_free()
+	# parry gives a counter; dodge button moves without a direction
+	m = await duel(62, ["sword", "fists"], ["sword", "fists"]); var a: Fighter = m.fighters[0]; a.counter_t = 0.9; await press(m, Fighter.ATTACK); check(int(a.stats.get("counters", 0)) == 1, "counterattack counts"); a.feed(0, 0, Fighter.DODGE); await physics_frame; check(a.dash_t > 0 and a.invuln > 0, "dodge button"); m.get_parent().queue_free()
+	# bat returns shots, shield blocks more, ground attack hits someone lying down
+	m = await duel(260, ["bat", "fists"], ["bow", "fists"]); var p := m.spawn_projectile("pulse", m.fighters[0].center() + Vector2(150, 0), Vector2(-700, 0), m.fighters[1], 9, 1, "none"); for i in 24: m.fighters[0].feed(0, 0, Fighter.ATTACK if i < 3 else 0); await physics_frame
+	check(p.team == 0, "bat returns a shot"); m.get_parent().queue_free()
+	m = await duel(56); m.fighters[1].knock_out(2.0); await frames(22); m.fighters[1].invuln = 0.0; await press(m, Fighter.HEAVY); check(m.fighters[1].stats.taken > 0, "attack on somebody lying down"); m.get_parent().queue_free()
+	# holding towards the side of the floor must not keep somebody hanging there
+	m = await duel(300, ["fists", "fists"], ["fists", "fists"], {"arena": "classic"}); m.fighters[0].teleport(Vector2(-645, 470)); var y0 := 0.0
+	for i in 200: m.fighters[0].feed(1, 0, 0); await physics_frame; y0 = maxf(y0, m.fighters[0].torso.position.y); if m.fighters[0].dead: break
+	check(m.fighters[0].dead or y0 > 800, "no hanging on the side of the floor"); m.get_parent().queue_free()
+	# the held weapon is drawn and measured on the correct side
+	for way in [1.0, -1.0]:
+		m = await duel(400, ["sword", "fists"]); for i in 20: m.fighters[0].feed(way, 0, 0); await physics_frame
+		check(signf(m.fighters[0].weapon_tip().x - m.fighters[0].hand().x) == way, "weapon points forward, way %d" % way); m.get_parent().queue_free()
+
+func modes() -> void:
+	var ms := []
+	ms.append(["endless", mk({"mode": "endless", "arena": "classic", "goal": 12, "fighters": [bot(0, ["katana", "blaster"], 1.0)]})]); ms[0][1].fighters[0].max_hp = 2500; ms[0][1].fighters[0].hp = 2500
+	ms.append(["team 3v3", mk({"arena": "colosseum", "fighters": [bot(0), bot(1), bot(0), bot(1), bot(0), bot(1)]})])
+	ms.append(["weapon battle", mk({"arena": "neon", "drops": 0.28, "fighters": [bot(0, ["fists", "fists"]), bot(1, ["fists", "fists"]), bot(2, ["fists", "fists"])]})])
+	for t in BotBrain.TYPES: var x := bot(0, ["sword", "hammer"], .7); x.ai = t; ms.append(["ai " + t, mk({"arena": "classic", "fighters": [x, bot(1, ["sword", "bow"], .7)]})])
+	var picked := false; var grabs := 0; var dodges := 0
+	for i in 60 * 100:
+		await physics_frame
+		for q in ms[2][1].fighters: if q.weapon != "fists": picked = true
+		for q in ms: for e in q[1].events: if e[0] == "grab": grabs += 1
+		for q in ms: for e in q[1].events: if e[0] == "dodge": dodges += 1
+		for q in ms: q[1].events.clear()
+		if ms.all(func(q): return q[1].finished): break
+	for q in ms: check(q[1].finished and sane(q[1]), q[0] + " finishes")
+	print("  endless kos ", ms[0][1].enemy_kos, " level ", ms[0][1].wave, "  grabs ", grabs, " dodges ", dodges)
+	check(ms[0][1].enemy_kos >= 12 and ms[0][1].round_winner == 0, "endless goal wins"); check(picked, "bots pick up weapons"); check(grabs > 0, "bots grab"); check(dodges > 3, "bots dodge")
+
+func rules() -> void:
+	var ms := {}
+	for q in Match.MODS: ms[q] = mk({"arena": "classic", "rounds": 1, "mods": [q], "fighters": [bot(0), bot(1), bot(2)]})
+	for id in Challenges.ALL: var c := Challenges.config(id, human(0), func(t, s, _i): return bot(t, ["sword", "bow"], s)); c.fighters[0].control = "bot"; c.fighters[0].skill = 1.0; ms["ch_" + id] = mk(c)
+	check(ms.giant.fighters[0].size > 1.4 and ms.tiny.fighters[0].size < 0.7, "sizes"); check(ms.bigweapons.weapon_scale > 1.5, "weapon size"); check(ms.moving.arena.movers.size() >= 3, "platforms move"); check(ms.lowgrav.arena.data.gravity < 900 and ms.highgrav.arena.data.gravity > 2500, "gravity")
+	var seen := {}; var stars := 0
+	for i in 60 * 100:
+		await physics_frame
+		for k in ms: for e in ms[k].events: if e[0] == "event": seen[e[3].get("n", "")] = 1
+		for q in ms.values(): q.events.clear()
+		if ms.values().all(func(q): return q.finished): break
+	for k in ms:
+		check(ms[k].finished and sane(ms[k]), "rule %s finishes" % k)
+		if str(k).begins_with("ch_") and ms[k].finished: var r: Dictionary = ms[k].result(); for p in r.players: if p.idx == 0: stars += Challenges.stars(str(k).substr(3), r, p)
+	print("  events seen ", seen.keys(), "  stars won by a strong bot ", stars); check(seen.size() > 0, "chaos events"); check(stars > 6, "challenges can be won")
+	var m := await duel(500, ["sword", "bow"], ["sword", "bow"], {}); for e in Match.EVENTS: m.start_event(e); await frames(30)
+	await frames(500); check(sane(m) and absf(m.arena.data.gravity - 1700.0) < 1.0, "events end and gravity returns")
+
+func progress() -> void:
+	var sv = root.get_node("Save"); var keep: Dictionary = sv.d.duplicate(true); sv.d = sv.defaults(); sv._roll_daily()
+	var r := {"mode": "versus", "kind": "party", "arena": "neon", "wave": 0, "kos": 0, "time_all": 20.0, "players": [{"idx": 0, "won": true, "boss": "", "bot": false, "name": "H", "hp": .8, "stats": {"kos": 2, "dmg": 150.0, "hits": 9, "headshots": 1, "blocks": 0, "taken": 3.0, "weapons": {"sword": 9}, "throws": 3, "uppercut": 1, "sweep": 2}}, {"idx": 1, "won": false, "boss": "", "bot": true, "name": "The Shadow", "hp": 0.0, "stats": {"kos": 0, "dmg": 3.0, "taken": 150.0, "weapons": {}}}]}
+	var g: Dictionary = sv.after_match(r, r.players[0]); check(g.xp > 0 and g.coins > 0 and sv.d.history.size() == 1, "reward and history"); check(sv.owns("skin", "shadow"), "secret fighter gives a skin"); check(sv.stat("throws") == 3 and sv.stat("kicks") == 2, "move statistics")
+	r.kind = "challenge"; r.challenge = "knuckle"; g = sv.after_match(r, r.players[0]); check(g.stars == 3 and sv.stat("stars") == 3, "challenge stars"); r.erase("challenge")
+	r.mode = "endless"; r.kind = "endless"; r.kos = 31; g = sv.after_match(r, r.players[0]); check(sv.stat("best_endless") == 31 and sv.d.ach.has("endless_30") and g.recs.size() > 0, "endless record")
+	check(sv.arena_locked("sketch") and sv.arena_locked("colosseum") and not sv.arena_locked("volcano"), "arena locks"); sv.d.stats.best_wave = 10; sv.d.xp = 99999; check(not sv.arena_locked("sketch") and not sv.arena_locked("colosseum"), "arenas open")
+	check(sv.find_secret("fish") and not sv.find_secret("fish") and sv.d.weapons.has("fish"), "secret weapon kept")
+	var o: Array = sv.offers(); check(o.size() == 4 and o == sv.offers(), "four fixed offers"); sv.d.coins = o[0][2]; check(sv.buy_offer(o[0]) and int(sv.d.coins) == 0 and sv.owns(o[0][0], o[0][1]), "buy an offer"); check(not sv.buy("skin", "paper"), "secret skin is not for sale")
+	for id in sv.d.weekly.m: sv.d.weekly.m[id] = 1e9; check(sv.claim_weekly(id) and not sv.claim_weekly(id), "weekly claim once")
+	sv.d.name = "Persist"; sv.store(false); sv.d = {}; sv.load_all(); check(sv.d.name == "Persist" and sv.d.secrets.has("fish") and int(sv.d.challenges.knuckle) == 3, "save survives a restart")
+	# a save from version 1.0.0 has none of the new fields
+	var old := {"v": 1, "xp": 5000, "coins": 77, "name": "Old", "weapons": ["fists", "sword", "axe"], "cos": {"color": 3, "skin": "robot"}, "stats": {"wins": 12}, "settings": {"music": 0.2}}
+	var f := FileAccess.open(sv.PATH, FileAccess.WRITE); f.store_string(JSON.stringify(old)); f.close(); sv.load_all(); check(int(sv.d.xp) == 5000 and sv.d.weapons.has("axe") and sv.d.cos.head == "round" and sv.d.cos.skin == "robot" and float(sv.d.settings.zoom) == 1.0 and sv.d.has("weekly"), "old save keeps everything")
+	f = FileAccess.open(sv.PATH, FileAccess.WRITE); f.store_string("{broken"); f.close(); sv.load_all(); check(sv.d.has("xp"), "damaged save falls back")
+	sv.d = keep; sv.store(false); sv.store(false)
+
+func stress() -> void:
+	# twelve ragdolls, weapons and props at once
+	var fs := []; for i in 12: fs.append(bot(i % 2, [WeaponDB.fair()[1 + i * 2], "bomb"], .8)); fs[-1].hp = 400
+	var m := mk({"arena": "classic", "fighters": fs, "mods": ["chaos"], "drops": .3}); await frames(200); var t0 := Time.get_ticks_usec(); var n := 0
+	for i in 60 * 12: await physics_frame; n += 1; m.events.clear(); if i % 120 == 0: for f in m.fighters: if not f.dead: f.knock_out(.8)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n; print("  12 fighters: %.2f ms per physics step" % ms); check(sane(m), "stress sane"); check(ms < 12.0, "stress fits in a frame"); check(m.drops.size() <= 14, "weapons on the floor are limited")

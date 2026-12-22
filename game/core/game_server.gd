@@ -67,7 +67,7 @@ func _process(dt: float) -> void:
 					if p.size() > 4096: continue
 					var m = JSON.parse_string(p.get_string_from_utf8())
 					if m is Dictionary: _msg(c, m)
-				elif p.size() == 5 and p[0] == 2: c.x = p.decode_s8(1) / 127.0; c.y = p.decode_s8(2) / 127.0; c.edges |= p[4] & 63; c.held = p[3] & 63
+				elif p.size() == 5 and p[0] == 2: c.x = p.decode_s8(1) / 127.0; c.y = p.decode_s8(2) / 127.0; c.edges |= p[4] & 255; c.held = p[3] & 255
 			if not c.ready and c.born > HELLO_TIMEOUT and not c.busy: c.ws.close(1008, "hello")
 		elif st == WebSocketPeer.STATE_CLOSED:
 			c.ws = null; c.gone = 0.0; c.held = 0; c.x = 0; _unqueue(c)

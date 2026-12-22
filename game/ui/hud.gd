@@ -10,6 +10,7 @@ var ban_sub := ""
 var ban_t := 0.0
 var last_count := 9
 var insets := Vector2.ZERO
+var goal := ""        # challenge goal, shown under the timer
 
 func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 
@@ -37,7 +38,7 @@ func _draw() -> void:
 	var shown := []; var boss: Fighter = null
 	for f in m.fighters:
 		if f.is_boss: boss = f
-		elif not (m.mode == "survival" and f.team == 1) and not f.has_meta("minion") and not (m.mode == "boss" and f.team == 1): shown.append(f)
+		elif not (m.mode in ["survival", "endless"] and f.team == 1) and not f.has_meta("minion") and not (m.mode == "boss" and f.team == 1): shown.append(f)
 	var pad := 26.0 + insets.x; var n := shown.size(); var w := 330.0 if n <= 2 else minf(300.0, (size.x - pad * 2 - 300) / n)
 	for i in n:
 		var f: Fighter = shown[i]; var right := i >= int(ceil(n / 2.0)); var x := pad + i * (w + 26)
@@ -54,9 +55,10 @@ func _draw() -> void:
 	match m.mode:
 		"versus": _txt(Vector2(c, 62), str(maxi(0, int(ceil(Match.ROUND_TIME - m.round_t)))), 50, Color.WHITE if m.round_t < 89 else UiKit.RED, 1)
 		"survival": _txt(Vector2(c, 56), Tr.t("WAVE %d") % maxi(1, m.wave), 44, UiKit.ACC, 1)
+		"endless": _txt(Vector2(c, 56), str(m.enemy_kos), 58, UiKit.ACC, 1); _txt(Vector2(c, 84), Tr.t("KNOCKOUTS") + "  ·  " + Tr.t("LEVEL %d") % maxi(1, m.wave), 20, Color.WHITE, 1)
 		"practice": _txt(Vector2(c, 50), Tr.t("PRACTICE"), 32, UiKit.CYAN, 1)
 	if boss:
-		var bw := minf(760.0, size.x * .5); var y := 92.0 if m.mode == "survival" else 40.0
+		var bw := minf(760.0, size.x * .5); var y := 108.0 if m.mode in ["survival", "endless"] else 40.0
 		_slab(Rect2(c - bw * .5 - 5, y - 5, bw + 10, 34), Color("0b0c12", .9)); _slab(Rect2(c - bw * .5, y, bw, 24), Color("3a1524")); _slab(Rect2(c - bw * .5, y, bw * clampf(lag.get(boss.idx, 0.0) / boss.max_hp, 0, 1), 24), Color.WHITE); _slab(Rect2(c - bw * .5, y, bw * clampf(boss.hp / boss.max_hp, 0, 1), 24), UiKit.RED)
 		for q in [.33, .66]: draw_line(Vector2(c - bw * .5 + bw * q + 12, y), Vector2(c - bw * .5 + bw * q, y + 24), Color("0b0c12"), 4)
 		_txt(Vector2(c, y + 58), boss.display_name, 26, Color.WHITE, 1)
@@ -68,10 +70,11 @@ func _draw() -> void:
 		var names := []
 		for f in m.fighters: if f.team == m.round_winner and not f.has_meta("minion"): names.append(f.display_name)
 		if m.round_winner >= 0: s = Tr.t("%s WINS") % " & ".join(names) if names.size() and names.size() < 4 else Tr.t("DEFEATED")
-		if m.mode == "survival": s = Tr.t("GAME OVER")
+		if m.mode in ["survival", "endless"]: s = Tr.t("GAME OVER")
 		_txt(Vector2(c, size.y * .36), s, 78, UiKit.ACC, 1)
 	elif ban_t > 0:
 		var k := clampf(1.5 - ban_t, 0, .15) / .15; _txt(Vector2(c + (1 - k) * -300, size.y * .36), ban, 96, Color(UiKit.ACC, minf(1, ban_t * 3)), 1)
 		if ban_sub != "": _txt(Vector2(c, size.y * .36 + 56), ban_sub, 34, Color(1, 1, 1, minf(1, ban_t * 3)), 1)
+	if goal != "": _txt(Vector2(c, 118 if boss == null else 150), goal, 22, UiKit.CYAN, 1, false)
 	if online: _txt(Vector2(size.x - pad, size.y - 16), "%d ms" % Net.ping, 17, UiKit.DIM, 2, false)
 	if Save.d.settings.show_fps: _txt(Vector2(pad, size.y - 16), "%d FPS" % Engine.get_frames_per_second(), 17, UiKit.GREEN, 0, false)

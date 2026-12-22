@@ -108,7 +108,7 @@ func _demo() -> void:
 	for i in 3:
 		var c := CosmeticDB.random(r); c.color = [0, 1, 2][i]
 		fs.append({"name": "", "team": i, "control": "bot", "skill": .6, "hp": 220, "cosmetics": Save.d.cos if i == 0 else c, "loadout": [ws[r.randi() % ws.size()], ws[r.randi() % ws.size()]]})
-	var ids := ArenaDB.ids()
+	var ids := ArenaDB.open_ids(99)
 	_spawn_match({"mode": "versus", "arena": ids[r.randi() % ids.size()], "rounds": 99, "fighters": fs}, Match.Role.LOCAL, true)
 
 func _spawn_match(cfg: Dictionary, role: int, demo := false) -> void:
@@ -121,7 +121,7 @@ func start_battle(cfg: Dictionary, loc: Array, role: int = Match.Role.LOCAL) -> 
 	if screen: screen.queue_free(); screen = null
 	screen_name = "battle"
 	_spawn_match(cfg, role); print("sm: battle ", cfg.get("mode"), " ", cfg.get("arena"))
-	Sfx.music("boss" if cfg.get("mode") == "boss" else "battle%d" % (1 + absi(hash(cfg.arena)) % 3))
+	Sfx.music("boss" if cfg.get("mode") == "boss" else "battle2" if cfg.get("mode") == "endless" else "battle%d" % (1 + absi(hash(cfg.arena)) % 3))
 	hud = Hud.new(); hud.m = match_node; hud.online = is_online; hud.insets = safe(); $HudLayer.add_child(hud)
 	view.banner.connect(hud.banner)
 	if locals.size() == 1: view.focus_idx = locals[0][0]
@@ -129,10 +129,14 @@ func start_battle(cfg: Dictionary, loc: Array, role: int = Match.Role.LOCAL) -> 
 		touch = TouchControls.new(); $HudLayer.add_child(touch)
 	pause_btn = UiKit.button("II", toggle_pause, "ghost", 22); pause_btn.focus_mode = Control.FOCUS_NONE; pause_btn.custom_minimum_size = Vector2(64, 56); $HudLayer.add_child(pause_btn)
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT); pause_btn.offset_left = -96 - safe().x; pause_btn.offset_right = -32 - safe().x; pause_btn.offset_top = 98; pause_btn.offset_bottom = 154
-	if not is_online: match_node.match_over.connect(_on_over)
+	if not is_online:
+		match_node.match_over.connect(_on_over)
+		match_node.secret_found.connect(func(w): if Save.find_secret(w): toast(Tr.t("Secret weapon found: %s") % WeaponDB.ALL[w].name, Color("ff8fd0")))
 
 func _on_over(r: Dictionary) -> void:
 	var gain := {}; var me := {}
+	r["kind"] = "challenge" if cur_cfg.has("challenge") else str(cur_cfg.get("kind", r.mode)); r["goal"] = int(cur_cfg.get("goal", 0))
+	if cur_cfg.has("challenge"): r["challenge"] = cur_cfg.challenge
 	if locals.size():
 		for p in r.players: if p.idx == locals[0][0]: me = p
 	if not me.is_empty(): gain = Save.after_match(r, me)
@@ -184,7 +188,7 @@ func _back() -> void:
 	elif screen_name == "menu": dialog(screens.quit_dialog())
 	elif screen_name == "online": online.back()
 	elif screen_name == "results" and is_online: online.after_results()
-	else: Sfx.play("back"); go("menu" if not screen_name in ["setup", "boss", "cup", "local"] else "modes")
+	else: Sfx.play("back"); go("menu" if not screen_name in ["setup", "boss", "cup", "local", "challenges"] else "modes")
 
 func _notification(w: int) -> void:
 	match w:

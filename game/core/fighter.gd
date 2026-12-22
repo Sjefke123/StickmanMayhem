@@ -5,7 +5,7 @@ extends Node2D
 ## and when the fighter is knocked out all muscles switch off and it becomes a pure ragdoll.
 ## On network clients the parts are plain nodes that follow server snapshots.
 
-enum { JUMP = 1, ATTACK = 2, HEAVY = 4, BLOCK = 8, SPECIAL = 16, SWAP = 32 }
+enum { JUMP = 1, ATTACK = 2, HEAVY = 4, BLOCK = 8, SPECIAL = 16, SWAP = 32, GRAB = 64, DODGE = 128 }
 
 # name, half length, radius, mass, parent, stiffness
 const PARTS := [
@@ -68,6 +68,7 @@ var drop_t := 0.0
 var jumping := false       # rising from a jump that can still be cut short
 var wall := 0.0            # side of the wall we slide along, 0 when none
 var wall_t := 0.0
+var cling := 0.0           # seconds on a wall since the last floor or wall jump; the grip runs out
 var flip := 0.0            # remaining part of a somersault, 1 to 0
 var flip_dir := 1.0
 var dodge_cd := 0.0
@@ -105,6 +106,19 @@ var last_hit_time := -99.0
 var clock := 0.0
 var flash := 0.0
 var squash := 0.0
+var mv := ""              # named move of this attack: sweep, uppercut, flykick, push, ground
+var air_upper := true      # one uppercut per jump
+var crouch := 0.0
+var counter_t := 0.0       # after a parry the next hit is a counter
+var holding: Fighter = null
+var held_by: Fighter = null
+var hold_t := 0.0
+var net_hold := false      # client copy of "is holding somebody"
+var thrown_t := 0.0        # flying after a throw: hitting a wall or somebody hurts
+var thrown_by: Fighter = null
+var thrown_v := Vector2.ZERO
+var wscale := 1.0
+var base_loadout: Array = []
 var stats := {"dmg": 0.0, "kos": 0, "hits": 0, "blocks": 0, "headshots": 0, "taken": 0.0, "weapons": {}}
 
 func setup(m: Node, i: int, cfg: Dictionary, pos: Vector2, as_puppet := false) -> void:
@@ -127,6 +141,8 @@ func setup(m: Node, i: int, cfg: Dictionary, pos: Vector2, as_puppet := false) -
 	for w in cfg.get("loadout", ["sword", "bow"]):
 		if WeaponDB.ALL.has(str(w)): loadout.append(str(w))
 	while loadout.size() < 2: loadout.append("fists")
+	base_loadout = loadout.duplicate()
+	wscale = float(m.weapon_scale)
 	slot = 0
 	weapon = loadout[0]
 	_refill()
@@ -212,7 +228,14 @@ func wdir() -> Vector2:
 	return Vector2(dir * cos(wang), -sin(wang))
 
 func weapon_tip() -> Vector2:
-	return hand() + wdir() * float(WeaponDB.get_w(weapon).reach) * size
+	return hand() + wdir() * float(WeaponDB.get_w(weapon).reach) * size * wscale
+
+func foot_tip() -> Vector2: return end_pos(7) + Vector2(dir * 18, 0) * size
+
+## Second blade of a pair, held in the other hand and in line with that forearm.
+func off_tip() -> Vector2:
+	var h := end_pos(5)
+	return h + (h - joint_pos(5)).normalized().rotated(-dir * 0.5) * float(WeaponDB.get_w(weapon).reach) * size * wscale
 
 func store_pose() -> void:
 	for i in 10:
@@ -240,7 +263,8 @@ func teleport(p: Vector2) -> void:
 func reset_round(p: Vector2) -> void:
 	hp = max_hp; dead = false; energy = maxf(energy * 0.5, 0.0); atk = ""; poise = 0.0; winning = false
 	burn = 0; frost = 0; frozen = 0; shock = 0; bleed = 0; float_t = 0; dash_t = 0; invuln = 0.0; limp_t = 0
-	last_hitter = -1
+	last_hitter = -1; mv = ""; counter_t = 0.0; thrown_t = 0.0; let_go(); if held_by: held_by.let_go()
+	loadout = base_loadout.duplicate()
 	slot = 0; weapon = loadout[0]
 	_refill()
 	combo = 0; combo_t = 0.0; flip = 0.0; atk_buf = 0.0; wall = 0.0; dodge_cd = 0.0
@@ -255,8 +279,8 @@ func set_limp(on: bool) -> void:
 
 func knock_out(t: float) -> void:
 	limp_t = maxf(limp_t, t)
-	atk = ""; flip = 0.0; combo = 0; atk_buf = 0.0
-	blocking = false
+	atk = ""; flip = 0.0; combo = 0; atk_buf = 0.0; mv = ""
+	blocking = false; let_go()
 	set_limp(true)
 
 func set_velocity_all(v: Vector2) -> void:
@@ -310,6 +334,9 @@ func tick(dt: float) -> void:
 	for b in parts: b.gravity_scale = g_scale
 	var side: float = match_ref.arena.side_force()
 	if side != 0.0: push(Vector2(side * (0.5 if grounded else 1.0), 0))
+	if thrown_t > 0.0: _flying(dt)
+	if holding: _hold(dt)
+	if held_by: _held(dt); return
 	if dead:
 		edges = 0
 		_muscles(0.0)
@@ -323,7 +350,7 @@ func tick(dt: float) -> void:
 			poise = 0.0
 	_ground(dt)
 	poise = maxf(0.0, poise - dt * 16.0)
-	invuln = maxf(0.0, invuln - dt); dodge_cd = maxf(0.0, dodge_cd - dt); atk_buf = maxf(0.0, atk_buf - dt); combo_t = maxf(0.0, combo_t - dt); flip = maxf(0.0, flip - dt / 0.36)
+	invuln = maxf(0.0, invuln - dt); dodge_cd = maxf(0.0, dodge_cd - dt); counter_t = maxf(0.0, counter_t - dt); atk_buf = maxf(0.0, atk_buf - dt); combo_t = maxf(0.0, combo_t - dt); flip = maxf(0.0, flip - dt / 0.36)
 	if combo_t <= 0.0 and atk == "": combo = 0
 	var can_act := not limp and frozen <= 0.0 and shock <= 0.0
 	if can_act: _act(dt)
@@ -377,7 +404,7 @@ func _ground(dt: float) -> void:
 				ground_y = h.position.y
 	if grounded:
 		coyote = 0.1
-		air_jumps = 1
+		air_jumps = 1; air_upper = true
 		if not was and torso.linear_velocity.y > 420.0:
 			squash = 1.0
 			match_ref.fx("land", Vector2(torso.position.x, ground_y))
@@ -388,19 +415,22 @@ func _ground(dt: float) -> void:
 ## Finds a wall right next to the body so that it can be slid along and jumped from.
 func _wall() -> void:
 	wall = 0.0
-	if grounded or limp or is_boss: return
+	if grounded or limp or is_boss: cling = 0.0; return
 	var sp := get_world_2d().direct_space_state
 	for sd in [-1.0, 1.0]:
 		var q := PhysicsRayQueryParameters2D.create(torso.position, torso.position + Vector2(sd * 26.0 * size, 0), 1)
 		var h := sp.intersect_ray(q)
 		if h and absf(h.normal.x) > 0.8 and (ix * sd > 0.3 or (wall_t > 0.0 and absf(ix) < 0.3)): wall = sd
 	if wall != 0.0:
-		wall_t = 0.14; air_jumps = 1
+		cling += get_physics_process_delta_time()
+		wall_t = 0.14
+		if cling > 1.1: ix = 0.0; wall = 0.0; return
+		air_jumps = 1
 		if torso.linear_velocity.y > 170.0: for b in parts: b.linear_velocity.y = lerpf(b.linear_velocity.y, 170.0, 0.3)
 
 func _hover(strength: float) -> void:
 	if not grounded: return
-	var target := ground_y - (STAND - squash * 14.0) * size
+	var target := ground_y - (STAND - squash * 14.0 - crouch * 24.0) * size
 	var err := target - torso.position.y
 	var g: float = match_ref.arena.data.gravity
 	var gv: float = match_ref.arena.surface_velocity(ground_obj, torso.position.x).y if ground_obj else 0.0
@@ -415,7 +445,10 @@ func _move(dt: float) -> void:
 	var spd := RUN_SPEED * speed_mul * (1.0 - float(w.weight) * 0.32)
 	if frost > 0.0: spd *= 0.5
 	if blocking: spd *= 0.35
-	if atk == "heavy": spd *= 0.6
+	if atk == "heavy" and mv == "": spd *= 0.6
+	if mv == "sweep": spd *= 0.3
+	if holding: spd *= 0.6
+	crouch = move_toward(crouch, 1.0 if grounded and (mv == "sweep" or iy > 0.6 and absf(ix) < 0.3 and atk == "") else 0.0, dt * 9.0)
 	var sink: bool = match_ref.arena.in_quicksand(torso.position)
 	if sink: spd *= 0.4
 	var gv := Vector2.ZERO
@@ -438,14 +471,14 @@ func _move(dt: float) -> void:
 		if iy > 0.6 and grounded and ground_obj and ground_obj is CollisionObject2D and ground_obj.collision_layer == 8:
 			drop_t = 0.28; jump_buf = 0.0; grounded = false
 		elif coyote <= 0.0 and wall_t > 0.0 and was_wall != 0.0:
-			jump_buf = 0.0; wall_t = 0.0; wall = 0.0; dir = -was_wall; jumping = true
+			jump_buf = 0.0; wall_t = 0.0; wall = 0.0; cling = 0.0; dir = -was_wall; jumping = true
 			set_velocity_all(Vector2(-was_wall * 560.0, -JUMP_SPEED * 0.94))
 			match_ref.fx("jump", center() + Vector2(was_wall * 20.0, 30))
 		elif coyote > 0.0 or air_jumps > 0:
 			if coyote <= 0.0: air_jumps -= 1; flip = 1.0; flip_dir = signf(ix) if absf(ix) > 0.15 else dir
 			jumping = true
 			coyote = 0.0; jump_buf = 0.0; grounded = false
-			var js := JUMP_SPEED * (0.72 if sink else 1.0) * (0.8 if frost > 0.0 else 1.0) * sqrt(float(match_ref.arena.data.gravity) / 1700.0)
+			var js := JUMP_SPEED * (0.72 if sink else 1.0) * (0.8 if frost > 0.0 else 1.0) * sqrt(float(match_ref.jump_gravity) / 1700.0)
 			for b in parts: b.linear_velocity.y = -js
 			match_ref.fx("jump", end_pos(7))
 	if iy > 0.7 and grounded and ground_obj is CollisionObject2D and ground_obj.collision_layer == 8 and not is_boss and match_ref.quick_drop: drop_t = 0.28
@@ -460,10 +493,18 @@ func _act(dt: float) -> void:
 	var was := blocking
 	blocking = bool(held & BLOCK) and atk == ""
 	block_t = 0.0 if not blocking else (block_t + dt if was else 0.0)
-	# block while running is a dodge through the opponent
-	if edges & BLOCK and absf(ix) > 0.5 and atk == "" and dodge_cd <= 0.0 and not is_boss and not (is_bot and not _floor_ahead(260.0)):
-		dash_t = 0.17; invuln = maxf(invuln, 0.24); dodge_cd = 0.75; dir = signf(ix); flip = 1.0 if grounded else 0.0; flip_dir = dir
-		set_velocity_all(Vector2(dir * 980.0, 0.0 if grounded else -40.0)); match_ref.fx("dodge", center(), {"r": dir})
+	if holding:
+		if edges & (GRAB | ATTACK | HEAVY): _throw_held()
+		edges &= JUMP
+		return
+	# the dodge button, or block while running, rolls through the opponent; without a direction it hops back
+	if (edges & DODGE or edges & BLOCK and absf(ix) > 0.5) and atk == "" and dodge_cd <= 0.0 and not is_boss and not (is_bot and not _floor_ahead(260.0)):
+		var way := signf(ix) if absf(ix) > 0.3 else -dir
+		dash_t = 0.17; invuln = maxf(invuln, 0.24); dodge_cd = 0.75; flip = 1.0 if grounded else 0.0; flip_dir = way; blocking = false
+		if absf(ix) > 0.3: dir = way
+		set_velocity_all(Vector2(way * 980.0, 0.0 if grounded else -40.0)); match_ref.fx("dodge", center(), {"r": way})
+	if edges & GRAB and atk == "" and not is_boss and dash_t <= 0.0: blocking = false; _context()
+	if blocking and edges & ATTACK: blocking = false; atk_buf = 0.0; edges &= ~ATTACK; _start("push")
 	# a press during the previous swing is kept and used as soon as possible
 	if edges & HEAVY: atk_buf = 0.22; buf_kind = "heavy"
 	elif edges & ATTACK: atk_buf = 0.22; buf_kind = "light"
@@ -475,13 +516,109 @@ func _act(dt: float) -> void:
 
 func _floor_ahead(d: float) -> bool: return match_ref.arena.ground_below(center().x + (signf(ix) if absf(ix) > 0.15 else dir) * d, center().y, 420.0)
 
+## What the action button does right now: pick, grab, throw or push. The touch button shows it as a picture.
+func context() -> String:
+	if holding or net_hold: return "throw"
+	if match_ref.near_drop(self) != null: return "pick"
+	if _grabbable() != null: return "grab"
+	return "throw" if weapon != "fists" else "push"
+
+func _grabbable() -> Fighter:
+	var e: Fighter = match_ref.nearest_enemy(self, dir)
+	if e == null or e.is_boss or e.held_by or e.holding or e.invuln > 0.0 or e.size > size * 1.5: return null
+	var d := e.center() - center()
+	return e if absf(d.x) < 72.0 * maxf(size, e.size) and absf(d.y) < 80.0 * size and (signf(d.x) == dir or absf(d.x) < 24.0) else null
+
+func _context() -> void:
+	match context():
+		"pick": match_ref.take_drop(self, match_ref.near_drop(self))
+		"grab":
+			holding = _grabbable(); holding.knock_out(0.6); holding.held_by = self; hold_t = 1.15; match_ref.fx("grab", holding.center())
+		"throw": match_ref.throw_weapon(self)
+		"push": _start("push")
+
+func let_go() -> void:
+	if holding and is_instance_valid(holding): holding.held_by = null
+	holding = null
+
+## Keeps the caught fighter in front of the chest. Pressing buttons breaks free.
+func _hold(dt: float) -> void:
+	hold_t -= dt
+	if not is_instance_valid(holding): holding = null; return
+	if dead or limp or frozen > 0.0 or shock > 0.0: let_go(); return
+	if hold_t <= 0.0:
+		var e := holding; let_go(); e.limp_t = 0.0; add_velocity(Vector2(-dir * 300.0, -120.0)); e.add_velocity(Vector2(dir * 300.0, -120.0)); match_ref.fx("break_free", center()); return
+	var goal := center() + Vector2(dir * 40.0, -34.0) * size
+	for b in holding.parts: b.linear_velocity = b.linear_velocity.lerp((goal - holding.torso.position) * 16.0 + torso.linear_velocity, 0.35)
+
+func _held(dt: float) -> void:
+	if not is_instance_valid(held_by): held_by = null; return
+	if edges: held_by.hold_t -= 0.13
+	if is_bot: held_by.hold_t -= dt * 0.6
+	edges = 0; limp_t = 0.25; tip_prev = weapon_tip()
+
+func _throw_held() -> void:
+	var e := holding; let_go()
+	var aimv := Vector2(ix, iy) if Vector2(ix, iy).length() > 0.4 else Vector2(dir, -0.35)
+	if absf(aimv.x) > 0.3: dir = signf(aimv.x); aimv.y = minf(aimv.y, -0.18) if grounded else aimv.y
+	var v := aimv.normalized() * 1080.0 * (1.0 + (1.0 - e.hp / e.max_hp) * 0.35)
+	e.set_velocity_all(v); e.torso.angular_velocity = dir * 12.0; e.invuln = 0.0
+	e.take_hit(5.0 * damage_mul, Vector2.ZERO, "none", self, e.center())
+	if not e.dead: e.knock_out(0.9)
+	e.thrown_t = 0.8; e.thrown_by = self; e.thrown_v = v
+	atk = "special"; mv = "toss"; atk_t = 0.0; atk_dur = 0.28; stats.throws = int(stats.get("throws", 0)) + 1
+	match_ref.fx("toss", center())
+
+## A thrown body hurts itself on walls and floors, and everybody it runs into.
+func _flying(dt: float) -> void:
+	thrown_t -= dt
+	var v: Vector2 = torso.linear_velocity
+	var by := thrown_by if is_instance_valid(thrown_by) else null
+	if thrown_v.length() > 520.0 and v.length() < thrown_v.length() * 0.55 and not dead:
+		thrown_t = 0.0; invuln = 0.0; match_ref.fx("slam", center()); take_hit(9.0, Vector2.ZERO, "none", by, center())
+	elif by:
+		for f in match_ref.fighters:
+			if f == self or f == by or f.dead or f.invuln > 0.0 or not match_ref.hostile(by, f) or f.center().distance_to(center()) > 60.0 * maxf(size, f.size): continue
+			f.take_hit(11.0, v * 0.7 + Vector2(0, -220), "none", by, f.center()); f.knock_out(0.6); set_velocity_all(v * 0.3); thrown_t = 0.0; match_ref.fx("hit_heavy", f.center(), {"c": "ffffff", "d": 11.0, "h": false}); break
+	thrown_v = v
+
+## Picks the move that fits the situation: stick direction, height, distance and what the opponent is doing.
+func _pick_move(kind: String, w: Dictionary) -> String:
+	if kind == "push": return "push"
+	if is_boss: return ""
+	var e: Fighter = match_ref.nearest_enemy(self, dir)
+	var dist := e.center().distance_to(center()) if e else 999.0
+	if w.has("proj") and dist > 105.0 * size: return ""
+	if kind == "light": return "sweep" if iy > 0.6 and grounded else ""
+	if iy < -0.6 and (grounded or air_upper): return "uppercut"
+	if not grounded and absf(ix) > 0.3 and iy < 0.6: return "flykick"
+	if e and e.limp and grounded and dist < 115.0 * size and e.center().y > center().y + 12.0: return "ground"
+	return ""
+
 func _start(kind: String) -> void:
 	var w := WeaponDB.get_w(weapon)
+	mv = _pick_move(kind, w)
+	if kind == "push": kind = "light"
+	if mv != "":
+		atk = kind; atk_t = 0.0; atk_hits = {}; fired = false; combo = 0; aim = 0.0
+		atk_dur = {"sweep": 0.42, "uppercut": 0.5, "flykick": 0.55, "push": 0.34, "ground": 0.5}[mv] * (1.35 if frost > 0.0 else 1.0)
+		match mv:
+			"uppercut": air_upper = false; for b in parts: b.linear_velocity.y = minf(b.linear_velocity.y, -560.0 * sqrt(float(match_ref.jump_gravity) / 1700.0)); b.linear_velocity.x += dir * 90.0
+			"flykick":
+				dir = signf(ix); add_velocity(Vector2(dir * 330.0, 60.0))
+				# dives at an opponent in front instead of sailing over the head
+				var e: Fighter = match_ref.nearest_enemy(self, dir)
+				if e and (e.center().x - center().x) * dir > 20.0 and absf(e.center().x - center().x) < 330.0 * size:
+					var vy := clampf((e.center().y - center().y - 30.0 * size) / maxf(absf(e.center().x - center().x) / 620.0, 0.16), -160.0, 640.0)
+					for b in parts: b.linear_velocity.y = vy
+			"push": add_velocity(Vector2(dir * 170.0, 0))
+			"sweep": add_velocity(Vector2(dir * 200.0, 0))
+		match_ref.fx("swing_heavy", center()); return
 	if w.has("proj") and int(ammo.get(weapon, 0)) <= 0:
 		match_ref.fx("empty", hand())
 		slot = 2; weapon = "fists"
 		w = WeaponDB.get_w(weapon)
-	atk = kind
+	atk = kind; mv = ""
 	atk_t = 0.0
 	atk_hits = {}
 	fired = false
@@ -519,12 +656,16 @@ func _auto_aim(w: Dictionary) -> void:
 func _attack_tick(dt: float) -> void:
 	atk_t += dt
 	var p := atk_t / atk_dur
-	if p >= 1.0:
-		atk = ""; combo_t = 0.32
+	if p >= 1.0 or mv == "flykick" and grounded and p > 0.4:
+		atk = ""; mv = ""; combo_t = 0.32
 		if combo == 3: combo = 0
 		return
 	if atk == "special": return
 	var w := WeaponDB.get_w(weapon)
+	if mv != "": _move_tick(p, w); return
+	if w.has("reflect"): _bat_back(w)
+	if w.has("quake") and atk == "heavy" and grounded and p > 0.55 and not fired:
+		fired = true; match_ref.shockwave(Vector2(weapon_tip().x, ground_y - 20.0), 150.0, 7.0 * damage_mul, 420.0, self, "none")
 	if w.has("proj"):
 		if p > (0.3 if atk == "heavy" else 0.12) and not fired:
 			fired = true
@@ -534,7 +675,9 @@ func _attack_tick(dt: float) -> void:
 	var dmg: float = (w.heavy if atk == "heavy" else w.dmg) * damage_mul
 	var a := joint_pos(2)
 	var b := weapon_tip()
-	var rad := 9.0 * size
+	var rad := 9.0 * size * wscale
+	var off: bool = w.has("dual") and atk == "light" and atk_arm == 1
+	if off: a = joint_pos(4); b = off_tip()
 	if weapon == "fists":
 		rad = 13.0 * size
 		if atk == "heavy" or combo == 3: a = joint_pos(6); b = end_pos(7) + Vector2(dir * 16, 0) * size
@@ -542,7 +685,7 @@ func _attack_tick(dt: float) -> void:
 			a = joint_pos(4 if atk_arm else 2); b = end_pos(5 if atk_arm else 3) + Vector2(dir * 14, 0) * size
 	for pass_i in 2:
 		var s0 := a if pass_i == 0 else tip_prev
-		if pass_i == 1 and weapon == "fists": break
+		if pass_i == 1 and (weapon == "fists" or off): break
 		for f in match_ref.fighters:
 			if f == self or f.dead or atk_hits.has(f.idx) or not match_ref.hostile(self, f): continue
 			var h: Array = f.hit_info(s0, b)
@@ -557,12 +700,47 @@ func _attack_tick(dt: float) -> void:
 				var done: float = f.take_hit(dmg * (1.35 if head else 1.0) * (1.25 if combo == 3 else 1.0), v, w.fx, self, h[2], h[1])
 				if done > 0.0:
 					if head: stats.headshots += 1
-					match_ref.fx("hit_heavy" if atk == "heavy" or combo == 3 or dmg > 17 else "hit", h[2], {"c": w.color, "d": done, "h": head})
+					match_ref.fx("hit_heavy" if atk == "heavy" or combo == 3 or dmg > 17 else "hit", h[2], {"c": w.color, "d": done, "h": head, "m": ("kick" if combo == 3 else "punch") if weapon == "fists" else ""})
 		for pr in match_ref.props:
 			if pr.hp > 0 and not atk_hits.has(pr.body) and Geometry2D.get_closest_point_to_segment(pr.body.position, s0, b).distance_to(pr.body.position) < 34.0:
 				atk_hits[pr.body] = true
 				pr.body.apply_central_impulse(Vector2(dir * 420, -160) * float(w.kb) * pr.body.mass)
 				match_ref.damage_prop(pr, dmg, self)
+
+## Kicks, uppercuts and shoves. They use the body itself, whatever weapon is in hand.
+func _move_tick(p: float, w: Dictionary) -> void:
+	if p < 0.22 or p > 0.8: return
+	var a := joint_pos(6); var b := end_pos(7) + Vector2(dir * 14, 0) * size; var rad := 16.0 * size
+	var d := 0.0; var v := Vector2.ZERO; var ko := 0.0; var eff := "none"
+	match mv:
+		"sweep": d = 7.0; v = Vector2(dir * 0.35, -0.55) * 420.0; ko = 0.75; a = center() + Vector2(0, 58) * size; b = a + Vector2(dir * 76, 8) * size
+		"uppercut":
+			d = 13.0 if weapon == "fists" or w.has("proj") else float(w.heavy) * 0.85; v = Vector2(dir * 0.22, -1.0) * 760.0; ko = 0.7; eff = str(w.fx) if not w.has("proj") else "none"
+			a = joint_pos(2); b = hand() + Vector2(dir * 14, -8) * size if weapon == "fists" or w.has("proj") else weapon_tip()
+		"flykick": d = 14.0; v = Vector2(dir, -0.4) * 720.0; ko = 0.6; b += Vector2(dir * 8, 0) * size
+		"push": d = 2.0; v = Vector2(dir, -0.22) * 820.0; eff = "push"; a = center() + Vector2(0, -14) * size; b = a + Vector2(dir * 58, 0) * size
+		"ground": d = maxf(13.0, float(w.heavy) * 0.8 if not w.has("proj") else 0.0); v = Vector2(dir * 0.3, -0.5) * 380.0; a = center() + Vector2(dir * 30, 20) * size; b = a + Vector2(dir * 34, 56) * size; rad = 24.0 * size
+	for f in match_ref.fighters:
+		if f == self or f.dead or atk_hits.has(f.idx) or not match_ref.hostile(self, f): continue
+		var h: Array = f.hit_info(a, b)
+		if h[0] > rad: continue
+		atk_hits[f.idx] = true
+		var done: float = f.take_hit(d * damage_mul, v, eff, self, h[2], h[1])
+		if done <= 0.0: continue
+		if ko > 0.0 and not f.dead and not f.is_boss and not f.blocking: f.knock_out(ko)
+		stats[mv] = int(stats.get(mv, 0)) + 1
+		match_ref.fx("hit" if mv in ["sweep", "push"] else "hit_heavy", h[2], {"c": "ffffff", "d": done, "h": h[1] == 1 and mv != "push", "m": "kick" if mv in ["sweep", "flykick", "ground"] else "punch"})
+	for pr in match_ref.props:
+		if pr.hp > 0 and not atk_hits.has(pr.body) and Geometry2D.get_closest_point_to_segment(pr.body.position, a, b).distance_to(pr.body.position) < 40.0:
+			atk_hits[pr.body] = true; pr.body.apply_central_impulse(v * 0.9 * pr.body.mass); match_ref.damage_prop(pr, d, self)
+
+## Bats and pans knock projectiles back.
+func _bat_back(_w: Dictionary) -> void:
+	var a := hand(); var b := weapon_tip()
+	for q in match_ref.projectiles:
+		if q.team == team or q.stuck_to != null or q.kind == "flame": continue
+		if Geometry2D.get_closest_point_to_segment(q.pos, a, b).distance_to(q.pos) < 34.0 + float(Projectile.KINDS[q.kind].r):
+			q.vel = Vector2(dir, -0.12).normalized() * maxf(q.vel.length(), 700.0) * 1.15; q.owner_idx = idx; q.team = team; q.hits = {idx: true}; q.age = 0.0; match_ref.fx("parry", q.pos)
 
 func _fire(w: Dictionary) -> void:
 	ammo[weapon] = int(ammo[weapon]) - 1
@@ -579,7 +757,7 @@ func _fire(w: Dictionary) -> void:
 
 func _special() -> void:
 	energy = 0.0
-	atk = "special"; atk_t = 0.0; atk_dur = 0.55; atk_hits = {}
+	atk = "special"; mv = ""; atk_t = 0.0; atk_dur = 0.55; atk_hits = {}
 	var c := center()
 	match cosmetics.style:
 		"brawler":
@@ -603,17 +781,25 @@ func _special() -> void:
 ## Returns the damage that got through.
 func take_hit(dmg: float, kb: Vector2, effect: String, attacker: Fighter, at: Vector2, part := 0) -> float:
 	if dead or invuln > 0.0 or match_ref.state != "fight": return 0.0
+	if effect == "push":
+		if blocking: match_ref.fx("guard_break", at); shock = maxf(shock, 0.3)
+		blocking = false; effect = "none"
+	if attacker and attacker.counter_t > 0.0 and dmg > 3.0:
+		attacker.counter_t = 0.0; dmg *= 1.5; kb *= 1.25; match_ref.fx("counter", at); attacker.stats.counters = int(attacker.stats.get("counters", 0)) + 1
+	var has_shield := weapon == "shield"
 	if attacker and blocking and signf(attacker.center().x - center().x) == dir:
 		stats.blocks += 1
 		energy = minf(100.0, energy + 6.0)
-		if block_t < 0.16:
-			match_ref.fx("parry", at)
+		if block_t < (0.26 if has_shield else 0.16):
+			match_ref.fx("parry", at); counter_t = 0.9
 			if attacker.center().distance_to(center()) < 200.0 and not attacker.is_boss:
 				attacker.add_velocity(Vector2(dir * 420.0, -260.0)); attacker.knock_out(0.55)
 			return 0.0
 		match_ref.fx("block", at)
-		dmg *= 0.2; kb *= 0.4; effect = "none"
+		dmg *= 0.05 if has_shield else 0.2; kb *= 0.25 if has_shield else 0.4; effect = "none"
 	if is_boss: kb *= 0.22
+	elif match_ref.mods.has("onehit") and attacker and dmg >= 4.0: dmg = hp
+	if held_by: held_by.let_go()
 	var pct := hp / max_hp
 	kb *= 1.0 + (1.0 - pct) * 0.55
 	hp -= dmg
@@ -653,8 +839,11 @@ func take_hit(dmg: float, kb: Vector2, effect: String, attacker: Fighter, at: Ve
 		match_ref.kill(self)
 	elif not is_boss and (dmg >= 18.0 or kb.length() > 640.0 or poise > 34.0):
 		knock_out(clampf(0.45 + dmg * 0.022, 0.5, 1.3))
+		if attacker and dmg >= 18.0 and weapon != "fists" and match_ref.rng.randf() < 0.3: match_ref.drop_weapon(self, kb * 0.6 + Vector2(0, -300), idx)
 	elif is_boss and poise > 130.0:
 		poise = 0.0; knock_out(1.1)
+	if attacker and match_ref.mods.has("explosive") and not match_ref.exploding and dmg >= 5.0:
+		match_ref.exploding = true; match_ref.explode(at, 95.0, 5.0, 1.0, attacker); match_ref.exploding = false
 	return dmg
 
 # ------------------------------------------------------------------ animation
@@ -704,10 +893,24 @@ func _pose(dt: float) -> void:
 		match cosmetics.victory:
 			"flex": uar = 1.55; lar = 3.0 + sin(q) * .12; ual = -1.55; lal = -3.0 - sin(q) * .12
 			"dance": uar = 1.6 + sin(q) * .9; lar = uar + .9; ual = 1.6 - sin(q) * .9; lal = ual + .9; lean += sin(q) * .3; ulr = .4 * sin(q); ull = -.4 * sin(q)
+			"pushup": uar = 1.6 + 1.3 * sin(q * .8); lar = uar; ual = uar; lal = uar; ulr = .1 + .5 * absf(sin(q * .4)); llr = ulr; ull = -ulr; lll = -ulr; if grounded and fmod(clock, .75) < dt: set_velocity_all(Vector2(0, -330))
+			"guitar": uar = .5 + .35 * sin(q * 2.2); lar = 1.9 + .3 * sin(q * 2.2); ual = 1.2; lal = 2.1; lean = -dir * (.22 + .1 * sin(q)); ulr = .55; llr = -.1; ull = -.3; lll = -.5
+			"robotdance": var k := int(clock * 2.6) % 4; uar = [1.57, 1.57, 0.2, 2.9][k]; lar = [3.1, 1.57, 1.6, 2.9][k]; ual = [-1.57, 1.57, -0.2, -1.57][k]; lal = [-1.57, 3.1, -1.6, -3.0][k]; lean = [0.0, .16, 0.0, -.16][k]
 			"spin": uar = 2.9; lar = 3.0; ual = 2.9; lal = 3.0; if grounded and fmod(clock, 1.1) < dt: set_velocity_all(Vector2(0, -640)); (torso as RigidBody2D).angular_velocity = -dir * 13.0
 			"bow": lean = dir * (0.55 + 0.5 * sin(clock * 3.0)); uar = 1.2; lar = 1.9; ual = -.6; lal = -.7
 			_: uar = 2.8 + sin(q) * .3; lar = 3.0; ual = 2.8 - sin(q) * .3; lal = 3.0
 		w_t = 1.5
+	elif holding: uar = 1.75; lar = 2.1; ual = 1.6; lal = 2.0; w_t = 2.2
+	elif mv != "":
+		var p := atk_t / atk_dur; var a := smoothstep(0.0, 0.24, p); var b := smoothstep(0.24, 0.46, p); var c := smoothstep(0.78, 1.0, p)
+		match mv:
+			"sweep": ulr = lerpf(lerpf(ulr, -0.3, a), 1.5, b); llr = lerpf(lerpf(llr, -0.9, a), 1.5, b); ull = 1.5; lll = -0.9; lean = -dir * 0.55 * b; ual = -0.9; lal = -0.4
+			"uppercut": uar = lerpf(lerpf(uar, -0.7, a), 3.0, b); lar = lerpf(lerpf(lar, 0.6, a), 3.1, b); w_t = lerpf(lerpf(w_t, -1.3, a), 1.7, b); lean += -dir * 0.2 * b + dir * 0.3 * a * (1.0 - b); ulr = 1.3 * b + 0.3; llr = -0.4; ual = -0.4
+			"flykick": ulr = lerpf(ulr, 1.65, a); llr = lerpf(-0.9, 1.65, b); ull = 0.9; lll = -1.0; lean = -dir * 0.75 * a; uar = -0.7; lar = -0.2; ual = 0.9; lal = 2.0
+			"push": uar = lerpf(lerpf(uar, 0.9, a), 1.6, b); lar = lerpf(lerpf(lar, 2.7, a), 1.6, b); ual = uar - 0.1; lal = lar - 0.1; w_t = 1.5; lean = dir * lerpf(-0.12 * a, 0.35, b)
+			"ground": ulr = lerpf(lerpf(ulr, 1.9, a), 0.75, b); llr = lerpf(lerpf(llr, 0.2, a), 0.75, b); lean = dir * lerpf(-0.1, 0.25, b); uar = lerpf(uar, 2.6, a) - 1.8 * b; lar = uar + 0.4; w_t = lerpf(2.2, -0.9, b)
+			"toss": uar = lerpf(0.6, 2.4, b); lar = uar; ual = uar; lal = uar; lean = dir * 0.3 * b
+		if c > 0.0 and mv != "flykick": w_t = lerpf(w_t, 0.95, c)
 	elif atk != "" and atk != "special":
 		var p := atk_t / atk_dur
 		var a := smoothstep(0.0, 0.26, p); var b := smoothstep(0.28, 0.5, p)
@@ -727,10 +930,13 @@ func _pose(dt: float) -> void:
 					ulr = lerpf(lerpf(ulr, -0.5, a), 1.75 + aim * .6, b); llr = lerpf(lerpf(llr, -1.6, a), 1.65 + aim * .6, b); lean -= dir * 0.4 * b; ual = 2.0; lal = 2.4
 				elif atk_arm: ual = lerpf(lerpf(ual, -0.5, a), 1.6 + aim, b); lal = lerpf(lerpf(lal, 1.5, a), 1.6 + aim, b); lean += dir * 0.22 * b
 				else: uar = lerpf(lerpf(uar, -0.5, a), 1.6 + aim, b); lar = lerpf(lerpf(lar, 1.5, a), 1.6 + aim, b); lean += dir * 0.22 * b
+		if wd.has("dual") and atk == "light" and atk_arm == 1 and sw != "punch":
+			ual = uar; lal = lar; uar = 0.4; lar = 1.3; w_t = 0.7
 		if p > 0.72: w_t = lerpf(w_t, 0.95, (p - 0.72) / 0.28)
-	elif atk == "special": uar = 2.9; lar = 3.0; ual = 2.9; lal = 3.0
+	elif atk == "special" and mv != "toss": uar = 2.9; lar = 3.0; ual = 2.9; lal = 3.0
 	elif wd.has("proj"): w_t = 0.25
 	if dash_t > 0.0 and flip <= 0.0: lean = dir * 1.1
+	if crouch > 0.05 and mv == "": lean += dir * 0.28 * crouch
 	if flip > 0.0 and atk == "": ulr = 1.9; llr = 0.0; ull = 1.6; lll = -0.3; ual = 1.4; lal = 2.2
 	wang = lerpf(wang, w_t, 0.45 if atk != "" else 0.25)
 	_t[0] = lean; _t[1] = lean * 0.4

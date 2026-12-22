@@ -2,12 +2,14 @@ class_name TouchControls
 extends Control
 ## On-screen joystick and buttons with multi-touch. Positions are stored as offsets from the bottom corners.
 
-const BUTTONS := {"attack": [Fighter.ATTACK, 82.0, "ff2e63"], "heavy": [Fighter.HEAVY, 62.0, "ff7a2e"], "jump": [Fighter.JUMP, 70.0, "19e3ff"], "block": [Fighter.BLOCK, 58.0, "4dff88"], "special": [Fighter.SPECIAL, 56.0, "ffc400"], "swap": [Fighter.SWAP, 48.0, "b05cff"]}
+const BUTTONS := {"attack": [Fighter.ATTACK, 82.0, "ff2e63"], "heavy": [Fighter.HEAVY, 62.0, "ff7a2e"], "jump": [Fighter.JUMP, 70.0, "19e3ff"], "block": [Fighter.BLOCK, 58.0, "4dff88"], "special": [Fighter.SPECIAL, 56.0, "ffc400"], "swap": [Fighter.SWAP, 48.0, "b05cff"], "grab": [Fighter.GRAB, 54.0, "ff8fd0"], "dodge": [Fighter.DODGE, 52.0, "e8edf5"]}
 # name: [corner (-1 left / 1 right), x offset, y offset]
 const LAYOUTS := {
-	"two": {"stick": [-1, 210, 200], "attack": [1, 330, 130], "jump": [1, 130, 190], "heavy": [1, 300, 300], "block": [1, 490, 110], "special": [1, 125, 355], "swap": [1, 465, 255]},
-	"one_right": {"stick": [1, 215, 185], "attack": [1, 440, 105], "jump": [1, 425, 270], "heavy": [1, 585, 185], "block": [1, 285, 395], "special": [1, 125, 405], "swap": [1, 590, 330]},
-	"one_left": {"stick": [-1, 215, 185], "attack": [-1, 440, 105], "jump": [-1, 425, 270], "heavy": [-1, 585, 185], "block": [-1, 285, 395], "special": [-1, 125, 405], "swap": [-1, 590, 330]},
+	"two": {"stick": [-1, 210, 200], "attack": [1, 330, 130], "jump": [1, 130, 190], "heavy": [1, 300, 300], "block": [1, 490, 110], "special": [1, 125, 355], "swap": [1, 465, 255], "grab": [1, 425, 395], "dodge": [1, 262, 445]},
+	"one_right": {"stick": [1, 215, 185], "attack": [1, 440, 105], "jump": [1, 425, 270], "heavy": [1, 585, 185], "block": [1, 285, 395], "special": [1, 125, 405], "swap": [1, 590, 330], "grab": [1, 445, 425], "dodge": [1, 725, 100]},
+	"one_left": {"stick": [-1, 215, 185], "attack": [-1, 440, 105], "jump": [-1, 425, 270], "heavy": [-1, 585, 185], "block": [-1, 285, 395], "special": [-1, 125, 405], "swap": [-1, 590, 330], "grab": [-1, 445, 425], "dodge": [-1, 725, 100]},
+	"arcade": {"stick": [-1, 210, 200], "attack": [1, 445, 245], "heavy": [1, 290, 300], "jump": [1, 370, 100], "block": [1, 120, 330], "special": [1, 170, 465], "swap": [1, 575, 350], "grab": [1, 205, 160], "dodge": [1, 545, 105]},
+	"small": {"stick": [-1, 165, 160], "attack": [1, 265, 105], "jump": [1, 100, 150], "heavy": [1, 235, 250], "block": [1, 400, 85], "special": [1, 90, 290], "swap": [1, 375, 205], "grab": [1, 345, 325], "dodge": [1, 205, 370]},
 }
 var held := 0
 var latch := 0          # presses shorter than one physics step still count
@@ -106,6 +108,7 @@ func _draw() -> void:
 		var rdy: bool = n != "special" or fighter == null or fighter.energy >= 100.0
 		if on: q *= .92
 		draw_circle(p, q, Color("0b0c12", .5 * a)); draw_circle(p, q * .93, Color(col, (.85 if on else .42) * a * (1.0 if rdy else .45))); draw_arc(p, q, 0, TAU, 40, Color(col, .95 * a), 3.5, true)
+		if n == "dodge" and fighter and fighter.dodge_cd > 0.0: draw_arc(p, q + 5, -PI / 2, -PI / 2 + TAU * (1.0 - fighter.dodge_cd / .75), 30, Color(1, 1, 1, a * .8), 5, true)
 		if n == "special" and fighter: draw_arc(p, q + 7, -PI / 2, -PI / 2 + TAU * fighter.energy / 100.0, 40, Color("ffc400", a), 7, true)
 		_icon(n, p, q * .5, Color(1, 1, 1, minf(1, a + .3)))
 
@@ -116,6 +119,20 @@ func _icon(n: String, p: Vector2, s: float, w: Color) -> void:
 		"jump": draw_polyline(PackedVector2Array([p + Vector2(-s * .7, 0), p + Vector2(0, -s * .7), p + Vector2(s * .7, 0)]), w, s * .24, true); draw_polyline(PackedVector2Array([p + Vector2(-s * .7, s * .6), p + Vector2(0, -s * .1), p + Vector2(s * .7, s * .6)]), w, s * .24, true)
 		"block": draw_colored_polygon(PackedVector2Array([p + Vector2(-s * .7, -s * .7), p + Vector2(0, -s * .95), p + Vector2(s * .7, -s * .7), p + Vector2(s * .6, s * .3), p + Vector2(0, s), p + Vector2(-s * .6, s * .3)]), w)
 		"special": FighterArt._star(self, p, s, w)
+		"dodge":
+			draw_circle(p + Vector2(s * .35, -s * .1), s * .34, w); draw_arc(p + Vector2(s * .35, -s * .1), s * .72, -2.4, 1.2, 16, w, s * .17, true)
+			for i in 3: draw_line(p + Vector2(-s * (.95 - i * .1), s * (-.5 + i * .45)), p + Vector2(-s * (.4 - i * .1), s * (-.5 + i * .45)), w, s * .16, true)
+		"grab":
+			var k: String = fighter.context() if fighter and is_instance_valid(fighter) and fighter.match_ref else "grab"
+			match k:
+				"pick": draw_line(p + Vector2(-s * .8, s * .75), p + Vector2(s * .8, s * .75), w, s * .2, true); draw_line(p + Vector2(0, s * .4), p + Vector2(0, -s * .75), w, s * .22, true); draw_polyline(PackedVector2Array([p + Vector2(-s * .5, -s * .25), p + Vector2(0, -s * .8), p + Vector2(s * .5, -s * .25)]), w, s * .22, true)
+				"throw": draw_arc(p + Vector2(-s * .1, s * .75), s * 1.15, -2.5, -.75, 16, w, s * .2, true); draw_colored_polygon(PackedVector2Array([p + Vector2(s * .98, s * .28), p + Vector2(s * .95, -s * .5), p + Vector2(s * .28, s * .08)]), w); draw_circle(p + Vector2(-s * .85, s * .25), s * .26, w)
+				"push":
+					draw_line(p + Vector2(-s * .9, 0), p + Vector2(s * .3, 0), w, s * .24, true); draw_colored_polygon(PackedVector2Array([p + Vector2(s * .15, -s * .5), p + Vector2(s * .8, 0), p + Vector2(s * .15, s * .5)]), w); draw_line(p + Vector2(s * .95, -s * .7), p + Vector2(s * .95, s * .7), w, s * .18, true)
+				_:
+					draw_circle(p + Vector2(0, s * .3), s * .5, w)
+					for i in 4: draw_line(p + Vector2(-s * .42 + i * s * .28, s * .2), p + Vector2(-s * .5 + i * s * .33, -s * (.6 if i in [0, 3] else .85)), w, s * .22, true)
+					draw_line(p + Vector2(-s * .3, s * .45), p + Vector2(-s * .9, 0), w, s * .22, true)
 		"swap":
 			if fighter:
 				var l := float(WeaponDB.get_w(fighter.weapon).reach); var k := minf(1.0, s * 1.7 / maxf(l, 20)); draw_set_transform(p + Vector2(-l * k * .5, 4), -.5); WeaponDB.draw(self, fighter.weapon, 0, k); draw_set_transform(Vector2.ZERO)

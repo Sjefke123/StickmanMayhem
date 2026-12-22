@@ -39,8 +39,13 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	elif skin == "gold": col = Color("ffcf3a").lerp(Color("fff6c9"), .5 + .5 * sin(t * 3))
 	elif skin == "magma": line = Color("2a0f0a")
 	elif skin == "robot": col = col.lerp(Color("aab4c4"), .55)
+	elif skin == "shadow": col = Color("0c0a14"); line = Color("8f7bd1")
+	elif skin == "paper": line = Color("2b3a8c") if not o.get("dead", false) else Color("7a80a0"); col = Color("fbf7ea").lerp(col, .1 + flash * .3)
+	elif skin == "galaxy": col = Color.from_hsv(.7 + .08 * sin(t * 1.3), .62, .5 + .1 * sin(t * 2)); line = Color("0a0620")
+	elif skin == "candy": col = Color("ff8fc4")
 	var back := [[4, 5], [8, 9]]; var frontl := [[6, 7], [2, 3]]
 	var tor := ends(pose, 0, s); var hrot: float = pose[1].z; var head := Vector2(pose[1].x, pose[1].y) + Vector2(0, -4.5 * s).rotated(hrot); var hr := 20.0 * s
+	_aura(c, str(cos.get("aura", "none")), (tor[0] as Vector2).lerp(tor[1], .5), s, t, col, bool(o.get("dead", false)))
 	if cos.acc == "cape": _cape(c, tor[0], tor[1], dir, s, t, col, float(o.get("vx", 0.0)))
 	if cos.acc == "backpack":
 		var b: Vector2 = (tor[0] as Vector2).lerp(tor[1], .4) - Vector2(dir * 13 * s, 0)
@@ -61,8 +66,9 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	_detail(c, pose, [0], s, skin, col, t)
 	_limb(c, pose, frontl[0], s, col, w, Vector2.ZERO); _detail(c, pose, frontl[0], s, skin, col, t)
 	# head
-	c.draw_circle(head, hr + 2.8 * s, line, true, -1, true); c.draw_circle(head, hr, col, true, -1, true)
-	if skin != "outline":
+	var hs := str(cos.get("head", "round"))
+	_head(c, hs, head, hr, s, hrot, dir, line, col)
+	if skin != "outline" and hs in ["round", "horns", "cat"]:
 		c.draw_arc(head, hr - 2.6 * s, .25 if dir > 0 else 1.2, 1.95 if dir > 0 else 2.9, 14, col.darkened(.2), 4.6 * s, true)
 		c.draw_circle(head + Vector2(-dir * 6.5, -8.5) * s, 3.6 * s, Color(1, 1, 1, .6), true, -1, true)
 	if skin == "magma": c.draw_arc(head, hr * .6, 2.2, 4.4, 8, Color("ffb347"), 3 * s)
@@ -80,12 +86,15 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 		c.draw_colored_polygon(PackedVector2Array([n, n + Vector2(-9, -6) * s, n + Vector2(-9, 6) * s]), Color("ff2e63")); c.draw_colored_polygon(PackedVector2Array([n, n + Vector2(9, -6) * s, n + Vector2(9, 6) * s]), Color("ff2e63"))
 	elif cos.acc == "medal":
 		var n: Vector2 = (tor[0] as Vector2).lerp(tor[1], .5) + Vector2(dir * 3, 0) * s; c.draw_line(tor[0], n, Color("19e3ff"), 3 * s); c.draw_circle(n, 6 * s, Color("ffc400")); c.draw_circle(n, 3 * s, Color("fff3c0"))
+	if WeaponDB.get_w(str(o.get("weapon", "fists"))).has("dual"):
+		var la := ends(pose, 5, s); var lv: Vector2 = ((la[1] as Vector2) - la[0]).normalized().rotated(-dir * .5)
+		c.draw_set_transform(la[1], lv.angle(), Vector2(1, dir)); WeaponDB.draw(c, str(o.weapon), t, s * float(o.get("wscale", 1.0)), str(cos.get("wskin", "none"))); c.draw_set_transform(Vector2.ZERO)
 	# weapon, then the front arm on top of the grip
 	var hand: Vector2 = ends(pose, 3, s)[1]
 	var wid: String = o.get("weapon", "fists")
 	if wid != "fists":
 		c.draw_set_transform(hand, Vector2(dir * cos(float(o.get("wang", .9))), -sin(float(o.get("wang", .9)))).angle(), Vector2(1, dir))
-		WeaponDB.draw(c, wid, t, s); c.draw_set_transform(Vector2.ZERO)
+		WeaponDB.draw(c, wid, t, s * float(o.get("wscale", 1.0)), str(cos.get("wskin", "none"))); c.draw_set_transform(Vector2.ZERO)
 	_limb(c, pose, frontl[1], s, col, w, Vector2.ZERO); _detail(c, pose, frontl[1], s, skin, col, t)
 	if o.get("blocking", false):
 		var m: Vector2 = (tor[0] as Vector2).lerp(tor[1], .3) + Vector2(dir * 20, 0) * s
@@ -97,6 +106,37 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	if o.get("limp", false) and not o.get("dead", false):
 		for i in 3:
 			var a := t * 5 + i * TAU / 3; _star(c, head + Vector2(cos(a) * 24, -24 + sin(a) * 7) * s, 6 * s, Color("ffc400"))
+
+## Head shapes. Always one simple form, so a fighter stays a stickman.
+static func _head(c: CanvasItem, k: String, p: Vector2, r: float, s: float, rot: float, dir: float, line: Color, col: Color) -> void:
+	var pts := PackedVector2Array()
+	match k:
+		"horns", "cat":
+			for x in [-1.0, 1.0]:
+				var q := [Vector2(x * .42, -.72), Vector2(x * (1.15 if k == "horns" else .98), -1.62 if k == "horns" else -1.42), Vector2(x * .98, -.3)]
+				var big := PackedVector2Array(); var sm := PackedVector2Array()
+				for v in q: big.append(p + (v * r * 1.09).rotated(rot)); sm.append(p + (v * r).rotated(rot).lerp(Vector2.ZERO, .06))
+				c.draw_colored_polygon(big, line); c.draw_polyline(big, line, 4 * s, true); c.draw_colored_polygon(sm, col if k == "cat" else Color("f4eeda"))
+		"box": pts = PackedVector2Array([Vector2(-.92, -.9), Vector2(.92, -.9), Vector2(.92, .9), Vector2(-.92, .9)])
+		"drop": for i in 20: var a := i * TAU / 20; var y := -cos(a); pts.append(Vector2(sin(a) * (1.0 if y > -.2 else 1.0 + (y + .2) * .75), y * (1.0 if y > 0 else 1.45)))
+		"spike": for i in 18: pts.append(Vector2.from_angle(i * TAU / 18 - PI / 2) * (1.24 if i % 2 == 0 else .92))
+		"hex": for i in 6: pts.append(Vector2.from_angle(i * TAU / 6) * 1.12)
+	if k == "ring":
+		c.draw_circle(p, r + 2.8 * s, line, true, -1, true); c.draw_circle(p, r, Color("f7f8fc"), true, -1, true); c.draw_arc(p, r - 2.4 * s, 0, TAU, 32, col, 5 * s, true); return
+	if pts.is_empty(): c.draw_circle(p, r + 2.8 * s, line, true, -1, true); c.draw_circle(p, r, col, true, -1, true); return
+	var o := PackedVector2Array()
+	for v in pts: o.append(p + Vector2(v.x * dir, v.y).rotated(rot) * r)
+	c.draw_colored_polygon(o, col); o.append(o[0]); o.append(o[1]); c.draw_polyline(o, line, 5.4 * s, true)
+
+static func _aura(c: CanvasItem, k: String, p: Vector2, s: float, t: float, col: Color, dead: bool) -> void:
+	if dead: return
+	match k:
+		"glow": for i in 3: c.draw_circle(p, (92 - i * 20 + sin(t * 3) * 4) * s, Color(col, .09))
+		"flames": for i in 9: var q := fmod(t * 1.1 + i * .37, 1.0); c.draw_circle(p + Vector2(sin(i * 2.4) * 34, 74 - q * 150) * s, (1 - q) * 13 * s, Color("ff7a2e" if i % 2 else "ffcf4a", .5 * (1 - q)))
+		"storm": for i in 3: var a := t * 2.2 + i * TAU / 3; WeaponDB._zig(c, p + Vector2(cos(a) * 52, -70 + sin(a) * 12) * s, p + Vector2(cos(a + .5) * 46, 66) * s, t + i, Color("7db4ff", .75), 2.4 * s)
+		"orbit": for i in 4: var a := t * 2.6 + i * TAU / 4; _star(c, p + Vector2(cos(a) * 58, sin(a) * 20 - 8) * s, (6 + 2 * sin(a)) * s, Color("ffc400"))
+		"shadow": for i in 7: var q := fmod(t * .7 + i * .29, 1.0); c.draw_circle(p + Vector2(sin(i * 1.9 + t) * 30, 70 - q * 60) * s, (10 + q * 16) * s, Color(.07, .04, .14, .34 * (1 - q)))
+		"petals": for i in 8: var q := fmod(t * .45 + i * .27, 1.0); c.draw_set_transform(p + Vector2(sin(q * 7 + i) * 52, -80 + q * 165) * s, t * 3 + i, Vector2(1, .55)); c.draw_circle(Vector2.ZERO, 6 * s * sin(q * PI), Color("ff9fd0")); c.draw_set_transform(Vector2.ZERO)
 
 static func _star(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
 	if r < 1.2: return
@@ -111,10 +151,13 @@ static func _limb(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float, c
 	c.draw_line(a[0] + off, k, col, w, true); c.draw_line(k, b[1] + off, col, w, true); _cap(c, k, w * .5, col); _cap(c, b[1] + off, w * .5, col); _cap(c, a[0] + off, w * .5, col)
 
 static func _detail(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float, skin: String, col: Color, t: float) -> void:
-	if skin in ["solid", "outline", "gold", "glitch", "skeleton"]: return
+	if skin in ["solid", "outline", "gold", "glitch", "skeleton", "shadow"]: return
 	for i in l:
 		var e := ends(pose, i, s); var a: Vector2 = e[0]; var b: Vector2 = e[1]; var n := (b - a).orthogonal().normalized() * 4.6 * s
 		match skin:
+			"galaxy": for q in 3: var u := fmod(q * .37 + i * .21 + t * .15, 1.0); c.draw_circle(a.lerp(b, u) + n * .4 * sin(q * 5.0 + i), 1.7 * s, Color(1, 1, 1, .9))
+			"candy": for q in [.2, .5, .8]: c.draw_line(a.lerp(b, q) - n, a.lerp(b, q + .14) + n, Color.WHITE, 3.4 * s)
+			"paper": c.draw_line(a.lerp(b, .2) - n * .5, a.lerp(b, .8) + n * .5, Color("2b3a8c", .35), 1.6 * s)
 			"stripes": for q in [.3, .7]: c.draw_line(a.lerp(b, q) - n, a.lerp(b, q) + n, col.darkened(.45), 4 * s)
 			"robot": c.draw_circle(b, 4.5 * s, INK); c.draw_circle(b, 2.5 * s, Color("19e3ff")); c.draw_line(a.lerp(b, .5) - n, a.lerp(b, .5) + n, INK, 2 * s)
 			"magma": c.draw_line(a.lerp(b, .15), a.lerp(b, .85), Color("ffb347").lerp(Color("ff3b1f"), .5 + .5 * sin(t * 4 + i)), 3.5 * s, true)
@@ -136,6 +179,7 @@ static func _eye(c: CanvasItem, p: Vector2, k: Color, t: float, big: float) -> v
 static func _face(c: CanvasItem, cos: Dictionary, skin: String, o: Dictionary, t: float) -> void:
 	var k := INK if skin != "outline" else Color.WHITE
 	if skin == "magma": k = Color("ffe27a")
+	elif skin in ["shadow", "galaxy"]: k = Color("d9c9ff")
 	if o.get("dead", false) or cos.eyes == "cross":
 		for x in [1.0, 10.0]: c.draw_line(Vector2(x - 3, -5), Vector2(x + 3, 1), k, 2.5); c.draw_line(Vector2(x + 3, -5), Vector2(x - 3, 1), k, 2.5)
 	else:

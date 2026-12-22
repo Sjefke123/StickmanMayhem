@@ -36,6 +36,18 @@ func _sky() -> void:
 			_glow(Vector2(-420, -300), 330, Color("fff3c9"), .22)
 			draw_circle(Vector2(-420, -300), 92, Color("fff3d6"))
 			for q in [[-450, -320, 18], [-390, -270, 12], [-410, -340, 9], [-440, -262, 10]]: draw_circle(Vector2(q[0], q[1]), q[2], Color("e6d6ae"))
+		"classic":
+			_glow(Vector2(330, -120), 520, Color("fff0c4"), .5); draw_circle(Vector2(330, -120), 150, Color("ff7a52"))
+			for i in 5: draw_rect(Rect2(170, -96 + i * 34, 320, 5 + i * 3), b)
+		"neon":
+			_glow(Vector2(0, 240), 1200, Color("ff3fb4"), .32); _glow(Vector2(-500, -420), 420, Color("19e3ff"), .16)
+		"industrial": _glow(Vector2(0, 330), 1000, Color("ff8a3a"), .45)
+		"underground": _glow(Vector2(0, 60), 800, Color("8f6bff"), .2)
+		"temple", "colosseum":
+			_glow(Vector2(-380, -330), 460, Color("fff6cf"), .4); draw_circle(Vector2(-380, -330), 78, Color("fffbe6"))
+		"sketch":
+			for i in 70: draw_line(Vector2(-w, -1200 + i * 44), Vector2(w, -1200 + i * 44), Color("7fa8e0", .5), 2)
+			draw_line(Vector2(-560, -2000), Vector2(-560, 2200), Color("e0483c", .55), 3); draw_line(Vector2(-572, -2000), Vector2(-572, 2200), Color("e0483c", .35), 2)
 		"desert", "islands", "jungle":
 			_glow(Vector2(430, -300), 420, Color("fff6cf"), .35)
 			draw_circle(Vector2(430, -300), 84, Color("fffbe6"))
@@ -180,6 +192,92 @@ func _backdrop() -> void:
 					var s := 1.0 if k % 2 else -1.0
 					draw_line(Vector2(x + 12, y - 60 - k * 45), Vector2(x + s * (90 + k * 14), y - 150 - k * 60), tc, 11 - k)
 				if depth == 3: draw_circle(Vector2(x + 180, y + 20), 34, tc); draw_rect(Rect2(x + 146, y + 20, 68, 120), tc)
+		"classic":
+			_ridge(r, y + 70, 70, 130, c, true)
+			for i in 7:
+				var x := -1700 + i * 560 + r.randf_range(-90, 90)
+				if depth == 1: continue
+				var b := c.darkened(.18); var h := 150.0 + depth * 40
+				if i % 2 == depth % 2:
+					for k in 3:
+						var ww := 190.0 - k * 46; var yy := y + 60 - h * .2 - k * 92
+						draw_rect(Rect2(x - ww * .36, yy - 60, ww * .72, 66), b); draw_colored_polygon(PackedVector2Array([Vector2(x - ww * .75, yy - 54), Vector2(x - ww * .5, yy - 74), Vector2(x, yy - 104), Vector2(x + ww * .5, yy - 74), Vector2(x + ww * .75, yy - 54)]), b.lerp(Color("c43a30"), .3))
+				else:
+					draw_line(Vector2(x, y + 220), Vector2(x + 26, y - 90), b, 20); draw_line(Vector2(x + 20, y - 40), Vector2(x + 110, y - 130), b, 11)
+					for k in 8: draw_circle(Vector2(x + 40 + r.randf_range(-110, 120), y - 140 + r.randf_range(-60, 50)), r.randf_range(34, 62), Color("ff9fb8").lerp(c, .35 - .05 * depth))
+		"neon":
+			for i in 22:
+				var x := -1900 + i * 175 + r.randf_range(-30, 30); var h := r.randf_range(260, 760) * (1.1 - depth * .18); var ww := r.randf_range(100, 160)
+				draw_rect(Rect2(x, y - h, ww, h + 1400), c)
+				var lit: Color = [Color("ff3fb4"), Color("19e3ff"), Color("ffe95c")][i % 3]
+				for k in int(h / 44): for q in int(ww / 30): if r.randf() < .42: draw_rect(Rect2(x + 10 + q * 28, y - h + 18 + k * 44, 13, 20), Color(lit, .16 + .16 * depth))
+				if depth == 3 and i % 4 == 1:
+					draw_rect(Rect2(x + ww + 4, y - h + 40, 34, 170), INK); draw_rect(Rect2(x + ww + 4, y - h + 40, 34, 170), lit, false, 5)
+					for k in 3: draw_circle(Vector2(x + ww + 21, y - h + 74 + k * 50), 9, lit)
+				if depth == 2 and i % 5 == 0: draw_line(Vector2(x + ww * .5, y - h), Vector2(x + ww * .5, y - h - 110), c, 7); draw_circle(Vector2(x + ww * .5, y - h - 112), 7, Color("ff2e63"))
+		"industrial":
+			for i in 9:
+				var x := -1700 + i * 420 + r.randf_range(-70, 70); var h := r.randf_range(260, 520)
+				if depth < 3:
+					draw_rect(Rect2(x, y - h, 90, h + 900), c); draw_rect(Rect2(x - 9, y - h, 108, 30), c.lightened(.08))
+					if depth == 1: for k in 5: draw_circle(Vector2(x + 45 + k * 34, y - h - 40 - k * 46), 34 + k * 13, Color(.2, .13, .1, .3))
+					draw_rect(Rect2(x + 120, y - h * .4, 210, h + 900), c.darkened(.08)); for k in 4: draw_rect(Rect2(x + 138 + k * 46, y - h * .4 + 30, 26, 50), Color("ffb347", .3))
+				else:
+					var g := Vector2(x, y - 380 + (i % 3) * 120); var rr := 90.0 + (i % 3) * 34; var gc := Color("2a211e")
+					var pts := PackedVector2Array()
+					for k in 48: pts.append(g + Vector2.from_angle(k * TAU / 48) * (rr + (18 if k % 4 < 2 else 0)))
+					draw_colored_polygon(pts, gc); draw_circle(g, rr * .66, c.darkened(.1)); draw_circle(g, rr * .3, gc); for k in 3: draw_line(g + Vector2.from_angle(k * PI / 3) * rr * .8, g - Vector2.from_angle(k * PI / 3) * rr * .8, gc, 20)
+			if depth == 3: draw_line(Vector2(-2600, -560), Vector2(2600, -560), Color("2a211e"), 40); draw_line(Vector2(-2600, -566), Vector2(2600, -566), Color("4a3a33"), 8)
+		"underground":
+			_ridge(r, y + 40, 120, 80, c)
+			for i in 26:
+				var x := -1900 + i * 150 + r.randf_range(-50, 50); var h := r.randf_range(90, 300)
+				_tri(Vector2(x - 60, -1100), Vector2(x + 60, -1100), Vector2(x, -640 + h + depth * 30), c.darkened(.1))
+			draw_rect(Rect2(-2600, -2100, 5200, 1150), c.darkened(.1))
+			if depth == 2:
+				for i in 12:
+					var x := -1650 + i * 300 + r.randf_range(-80, 80); var yy := r.randf_range(-120, 300); var cc: Color = [Color("b05cff"), Color("19e3ff"), Color("4dffb8")][i % 3]
+					_glow(Vector2(x, yy), 110, cc, .3)
+					for k in 3: var a := -PI / 2 + (k - 1) * .5; draw_colored_polygon(PackedVector2Array([Vector2(x - 12, yy), Vector2(x, yy) + Vector2.from_angle(a - .12) * 50, Vector2(x, yy) + Vector2.from_angle(a) * 74, Vector2(x, yy) + Vector2.from_angle(a + .12) * 50, Vector2(x + 12, yy)]), cc.lerp(c, .25))
+			if depth == 3:
+				for x in [-760.0, -250.0, 250.0, 760.0]:
+					draw_line(Vector2(x, 460), Vector2(x, -520), Color("33241c"), 34); draw_line(Vector2(x - 10, 460), Vector2(x - 10, -520), Color("4a3527"), 7)
+					_glow(Vector2(x + 44, -210), 170, Color("ffc46b"), .5); draw_line(Vector2(x, -270), Vector2(x + 44, -262), Color("33241c"), 8); draw_rect(Rect2(x + 32, -250, 24, 34), Color("ffd98a")); draw_rect(Rect2(x + 32, -250, 24, 34), INK, false, 3)
+				draw_line(Vector2(-2600, -510), Vector2(2600, -510), Color("33241c"), 38)
+		"temple":
+			_ridge(r, y + 70, 60, 120, c, true)
+			for i in 8:
+				var x := -1650 + i * 430 + r.randf_range(-50, 50); var h := r.randf_range(300, 520)
+				if depth == 1: for k in 5: draw_rect(Rect2(x - 170 + k * 34, y + 160 - k * 78, 340 - k * 68, 90), c.darkened(.03 * k))
+				else:
+					draw_rect(Rect2(x, y - h, 66, h + 700), c); draw_rect(Rect2(x - 16, y - h - 24, 98, 32), c.lightened(.07)); draw_rect(Rect2(x - 8, y - h + 14, 82, 14), c.darkened(.12))
+					for k in 5: draw_line(Vector2(x + 10, y - h + 70 + k * 90), Vector2(x + 56, y - h + 70 + k * 90), c.darkened(.16), 6)
+					if depth == 3: for k in 4: draw_line(Vector2(x + 8 + k * 16, y - h + 4), Vector2(x + 12 + k * 16 + sin(k * 3.0) * 12, y - h + 90 + k * 34), Color("3a8a5a").lerp(c, .3), 6, true)
+			if depth == 2:
+				draw_circle(Vector2(0, -190), 150, c.darkened(.12)); draw_circle(Vector2(0, -190), 122, c); draw_rect(Rect2(-70, -230, 46, 28), Color("3fc7a0", .8)); draw_rect(Rect2(24, -230, 46, 28), Color("3fc7a0", .8)); draw_rect(Rect2(-60, -150, 120, 16), c.darkened(.25))
+		"colosseum":
+			if depth < 3:
+				var yy := y - 330.0 + depth * 60
+				draw_rect(Rect2(-2600, yy, 5200, 2400), c); draw_rect(Rect2(-2600, yy - 20, 5200, 26), c.lightened(.12))
+				for i in 24:
+					var x := -1800 + i * 160.0
+					if depth == 1: draw_rect(Rect2(x, yy + 60, 80, 150), c.darkened(.28)); draw_circle(Vector2(x + 40, yy + 62), 40, c.darkened(.28))
+					else: for k in 3: draw_circle(Vector2(x + k * 52 + r.randf_range(-9, 9), yy - 34 + (k % 2) * 15), 20, Color.from_hsv(r.randf(), .4, .8).lerp(c, .35)); draw_line(Vector2(x + k * 52, yy - 20), Vector2(x + k * 52 + r.randf_range(-16, 16), yy - 78), c.darkened(.2), 7)
+			else:
+				for i in 6:
+					var x := -1000 + i * 400.0
+					draw_line(Vector2(x, 420), Vector2(x, -300), c.darkened(.2), 16); draw_colored_polygon(PackedVector2Array([Vector2(x + 8, -290), Vector2(x + 140, -262), Vector2(x + 96, -220), Vector2(x + 140, -178), Vector2(x + 8, -170)]), Color("c4303a") if i % 2 else Color("2f6fc4"))
+		"sketch":
+			var k := Color("3a4a9c", .16 + depth * .07)
+			for i in 7:
+				var x := -1500 + i * 480 + r.randf_range(-120, 120); var yy := r.randf_range(-360, 120)
+				match (i + depth) % 5:
+					0:
+						draw_arc(Vector2(x, yy - 90), 34, 0, TAU, 20, k, 5); draw_line(Vector2(x, yy - 56), Vector2(x, yy + 30), k, 5); draw_line(Vector2(x, yy - 30), Vector2(x - 46, yy - 64), k, 5); draw_line(Vector2(x, yy - 30), Vector2(x + 50, yy), k, 5); draw_line(Vector2(x, yy + 30), Vector2(x - 32, yy + 90), k, 5); draw_line(Vector2(x, yy + 30), Vector2(x + 34, yy + 88), k, 5)
+					1: for q in 9: draw_line(Vector2(x, yy) + Vector2.from_angle(q * TAU / 9) * 70, Vector2(x, yy) + Vector2.from_angle(q * TAU / 9) * 108, k, 5)
+					2: draw_rect(Rect2(x - 80, yy - 40, 160, 130), k, false, 5); draw_polyline(PackedVector2Array([Vector2(x - 100, yy - 40), Vector2(x, yy - 130), Vector2(x + 100, yy - 40)]), k, 5); draw_rect(Rect2(x - 20, yy + 20, 40, 70), k, false, 5)
+					3: for q in 6: draw_line(Vector2(x - 100 + q * 34, yy + 60), Vector2(x - 50 + q * 34, yy - 60), k, 4)
+					4: draw_polyline(PackedVector2Array([Vector2(x, yy - 80), Vector2(x + 26, yy - 20), Vector2(x + 90, yy - 16), Vector2(x + 40, yy + 24), Vector2(x + 58, yy + 86), Vector2(x, yy + 50), Vector2(x - 58, yy + 86), Vector2(x - 40, yy + 24), Vector2(x - 90, yy - 16), Vector2(x - 26, yy - 20), Vector2(x, yy - 80)]), k, 5)
 		"desert":
 			if depth == 1:
 				for q in [[-520, 420], [120, 560], [620, 300]]:
@@ -198,25 +296,31 @@ func _slab(rc: Rect2, solid: bool, alpha := 1.0) -> void:
 	var body := Color(arena.data.body); var trim := Color(arena.data.trim)
 	body.a = alpha; trim.a = alpha
 	var st: String = arena.data.style
+	if st == "sketch":
+		draw_rect(rc, body); var pen := Color(trim, alpha * .95); var x := rc.position.x - minf(rc.size.y, 90)
+		while x < rc.end.x:
+			var a := Vector2(maxf(x, rc.position.x), 0); a.y = rc.position.y + (a.x - x); var e := minf(rc.end.x, x + minf(rc.size.y, 90)); draw_line(a, Vector2(e, rc.position.y + e - x), Color(trim, alpha * .3), 2, true); x += 13
+		for k in 2: draw_polyline(PackedVector2Array([rc.position + Vector2(-4, k * 3), Vector2(rc.end.x + 5, rc.position.y - k * 2 + 1), rc.end + Vector2(k * 3 - 1, 3), Vector2(rc.position.x + k * 2, rc.end.y - 1), rc.position + Vector2(k * 3, -5)]), pen, 3.2, true)
+		return
 	draw_rect(rc.grow(3), Color(INK, alpha))
 	draw_rect(rc, body)
 	var th := 12.0 if solid else 9.0
 	if solid:
 		var r := RandomNumberGenerator.new(); r.seed = int(rc.position.x * 3 + rc.position.y)
 		match st:
-			"castle", "haunted", "desert":
+			"castle", "haunted", "desert", "temple", "colosseum":
 				var yy := rc.position.y + 14; var row := 0
 				while yy < rc.end.y:
 					draw_line(Vector2(rc.position.x, yy), Vector2(rc.end.x, yy), body.darkened(.28), 3)
 					var x := rc.position.x + (45 if row % 2 else 0)
 					while x < rc.end.x: draw_line(Vector2(x, yy), Vector2(x, minf(yy + 40, rc.end.y)), body.darkened(.28), 3); x += 90
 					yy += 40; row += 1
-			"pirate":
+			"pirate", "classic", "underground":
 				var yy := rc.position.y + 28
 				while yy < rc.end.y: draw_line(Vector2(rc.position.x, yy), Vector2(rc.end.x, yy), body.darkened(.35), 3); yy += 24
 				var x := rc.position.x + 60
 				while x < rc.end.x: draw_circle(Vector2(x, rc.position.y + 19), 2.5, body.darkened(.5)); x += 120
-			"space", "lab", "training":
+			"space", "lab", "training", "neon", "industrial":
 				var x := rc.position.x + 20
 				while x < rc.end.x - 60: draw_rect(Rect2(x, rc.position.y + 22, 90, minf(44, rc.size.y - 30)), body.darkened(.2)); draw_rect(Rect2(x + 8, rc.position.y + 30, 12, 5), Color(trim, .7)); x += 110
 			_:
@@ -244,7 +348,8 @@ func _platforms() -> void:
 func _dynamic() -> void:
 	var t := arena.time
 	for m in arena.movers:
-		_slab(Rect2(m.body.position, m.size), false)
+		_slab(Rect2(m.body.position, m.size), m.solid)
+		if m.solid: continue
 		draw_circle(m.body.position + Vector2(m.size.x * .5, m.size.y), 7, Color(arena.data.trim))
 	for v in arena.vanishers:
 		var r: Rect2 = v.rect
@@ -253,8 +358,29 @@ func _dynamic() -> void:
 			_slab(Rect2(r.position + shake, r.size), false, 1.0 if v.left > .5 else .5)
 		else:
 			draw_rect(r, Color(1, 1, 1, .13), false, 2)
+	for f in arena.floors:
+		var r: Rect2 = f.rect
+		if f.down > 0.0: draw_rect(r, Color(1, 1, 1, .1), false, 2); continue
+		_slab(Rect2(r.position + (Vector2(sin(t * 70 + r.position.x) * 3, 0) if f.t >= 0.0 else Vector2.ZERO), r.size), false)
+		draw_polyline(PackedVector2Array([r.position + Vector2(r.size.x * .3, 2), r.position + Vector2(r.size.x * .42, r.size.y * .5), r.position + Vector2(r.size.x * .36, r.size.y - 1)]), INK, 2.4); draw_polyline(PackedVector2Array([r.position + Vector2(r.size.x * .7, 2), r.position + Vector2(r.size.x * .62, r.size.y * .6), r.position + Vector2(r.size.x * .74, r.size.y - 1)]), INK, 2.4)
 	for h in arena.data.hazards:
 		match h.t:
+			"press":
+				var s := arena.press_state(h); var y: float = h.y - s[0]; var x: float = h.x - h.w * .5
+				if s[2]: draw_rect(Rect2(x, h.y - 5, h.w, 5), Color("ff2e63", .5 + .5 * sin(t * 20)))
+				draw_rect(Rect2(h.x - 17, -900, 34, y - 60 + 900), INK); draw_rect(Rect2(h.x - 13, -900, 26, y - 60 + 900), Color("8d93a6"))
+				draw_rect(Rect2(x - 4, y - 66, h.w + 8, 66), INK); draw_rect(Rect2(x, y - 62, h.w, 58), Color("5b606e"))
+				for i in 6: draw_colored_polygon(PackedVector2Array([Vector2(x + i * h.w / 6, y - 4), Vector2(x + (i + .5) * h.w / 6, y - 4), Vector2(x + (i + 1) * h.w / 6, y - 22), Vector2(x + (i + .5) * h.w / 6, y - 22)]), Color("ffbf2b"))
+			"dart":
+				var s := arena.dart_state(h); var p: Vector2 = s[0]
+				draw_circle(Vector2(h.x, h.y), 13, INK); draw_circle(Vector2(h.x, h.y), 7, Color("ff2e63", s[2]) if not s[1] else Color("2a2a2a"))
+				if s[1] and absf(p.x) < absf(h.x): draw_line(p - Vector2(h.dir * 34, 0), p, INK, 7); draw_line(p - Vector2(h.dir * 34, 0), p, Color("e6d3a8"), 3); _tri(p + Vector2(h.dir * 12, 0), p + Vector2(0, -7), p + Vector2(0, 7), Color("d7e0ea"))
+			"cart":
+				var p := arena.cart_pos(h); draw_line(Vector2(h.x - h.dx - 40, h.y - 3), Vector2(h.x + h.dx + 40, h.y - 3), Color("8d93a6"), 5)
+				var q := PackedVector2Array([p + Vector2(-46, -28), p + Vector2(46, -28), p + Vector2(34, 16), p + Vector2(-34, 16)])
+				for k in 5: draw_circle(p + Vector2(-30 + k * 15, -30 - (k % 2) * 6), 13, [Color("19e3ff"), Color("b05cff"), Color("6b7385")][k % 3])
+				draw_colored_polygon(q, Color("7a4a2c")); q.append(q[0]); draw_polyline(q, INK, 4); draw_line(p + Vector2(-42, -12), p + Vector2(42, -12), Color("454c60"), 6)
+				for w in [-22.0, 22.0]: draw_circle(p + Vector2(w, 19), 11, INK); draw_circle(p + Vector2(w, 19), 6, Color("8d93a6")); draw_line(p + Vector2(w, 19), p + Vector2(w, 19) + Vector2.from_angle(p.x * .09) * 8, INK, 3)
 			"lava":
 				var y := arena.lava_y(h)
 				var p := PackedVector2Array(); var cols := PackedColorArray()
@@ -322,6 +448,7 @@ func _dynamic() -> void:
 				elif p.y < h.floor + 30:
 					if h.look == "icicle":
 						_tri(p + Vector2(-19, -44), p + Vector2(19, -44), p + Vector2(0, 32), INK); _tri(p + Vector2(-15, -41), p + Vector2(15, -41), p + Vector2(0, 24), Color("d9f6ff"))
+					elif h.look == "ink": draw_colored_polygon(PackedVector2Array([p + Vector2(0, -46), p + Vector2(14, -10), p + Vector2(-14, -10)]), Color("2b3a8c")); draw_circle(p, 18, Color("2b3a8c")); draw_circle(p + Vector2(-6, -4), 5, Color(1, 1, 1, .5))
 					else: draw_circle(p, 28, INK); draw_circle(p, 24, Color("9a6a3a")); draw_circle(p + Vector2(-7, -7), 7, Color("b98550"))
 			"cannon":
 				var s := arena.cannon_state(h); var p: Vector2 = s[0]

@@ -8,7 +8,13 @@ const BOSSES := {
 	"colossus": {"name": "Frostbite Colossus", "title": "The Walking Winter", "arena": "frozen", "hp": 760.0, "size": 2.0, "weapon": "iceblade", "moves": [["volley:shard", "slam"], ["nova:freeze"], ["rain:shard"]], "cos": {"color": 2, "skin": "stripes", "eyes": "cyclops", "face": "none", "hat": "mohawk", "acc": "none"}},
 	"overseer": {"name": "VX-9 Overseer", "title": "Sublevel Security", "arena": "lab", "hp": 700.0, "size": 1.8, "weapon": "tesla", "moves": [["beam", "volley:plasma"], ["summon"], ["beam2"]], "cos": {"color": 3, "skin": "robot", "eyes": "visor", "face": "none", "hat": "none", "acc": "backpack"}},
 	"pharaoh": {"name": "Pharaoh Dusk", "title": "Keeper of the Storm", "arena": "desert", "hp": 780.0, "size": 1.85, "weapon": "stormspear", "moves": [["tornado", "summon"], ["beam"], ["slam", "rain:fireball"]], "cos": {"color": 0, "skin": "gold", "eyes": "sleepy", "face": "none", "hat": "crown", "acc": "cape"}},
+	"champion": {"name": "Maximus Rage", "title": "Darling of the Pit", "arena": "colosseum", "hp": 820.0, "size": 1.8, "weapon": "gianthammer", "moves": [["charge", "slam"], ["summon", "volley:ball"], ["nova:none", "charge"]], "cos": {"color": 1, "skin": "stripes", "eyes": "angry", "face": "grin", "hat": "mohawk", "acc": "cape"}},
+	"eraser": {"name": "The Eraser", "title": "It rubs you out", "arena": "sketch", "hp": 860.0, "size": 1.9, "weapon": "pencil", "secret": true, "moves": [["volley:ink", "slam"], ["rain:ink", "charge"], ["nova:none", "summon"]], "cos": {"color": 6, "skin": "paper", "head": "box", "eyes": "cross", "face": "frown", "hat": "none", "acc": "none"}},
 }
+
+## Bosses everybody can see; the secret one shows up once it has been met.
+static func normal() -> Array: return BOSSES.keys().filter(func(b): return not BOSSES[b].has("secret"))
+static func pick(rng: RandomNumberGenerator) -> String: var n := normal(); return n[rng.randi() % n.size()]
 
 static func config(id: String, power := 1.0) -> Dictionary:
 	var b: Dictionary = BOSSES[id]
@@ -101,7 +107,7 @@ func do_move(mv: String, e: Fighter) -> void:
 				m.after(0.5 + i * 0.13, func():
 					if _alive() and is_instance_valid(e):
 						var v := (e.center() - f.center()).normalized().rotated(m.rng.randf_range(-.12, .12))
-						if arg == "ball": v.y -= 0.22
+						if arg in ["ball", "ink"]: v.y -= 0.22
 						m.spawn_projectile(arg, f.center() + v * 90, v * 980.0, f, 13.0 * dm, 0.9, "freeze" if arg == "shard" else "none")
 						m.fx("shoot_plasma", f.center() + v * 90, {"r": v.angle()}))
 		"nova":

@@ -17,11 +17,17 @@ func _go() -> void:
 	for x in a: if not x.begins_with("--"): only = x.split(",")
 	Engine.max_fps = 0; Save.d.tutorial = true; Save.d.coins = 900; Save.d.xp = 2600; main.close_dialog()
 	await wait(3.0)
-	for s in ["menu", "modes", "setup", "local", "boss", "cup", "locker", "locker_w", "locker_s", "progress", "leaderboard", "settings", "editor", "online", "about", "howto"]:
+	for s in ["menu", "modes", "setup", "local", "boss", "cup", "locker", "locker_w", "locker_s", "locker_head", "locker_aura", "shop", "shop_death", "setup_party", "setup_team", "challenges", "progress", "progress_achievements", "progress_stats", "progress_history", "results", "leaderboard", "settings", "editor", "online", "about", "howto"]:
 		if only.size() and not s in only: continue
 		if s == "howto": main.dialog(main.screens.how_to())
-		else: main.screens.tab = {"locker_w": "weapons", "locker_s": "style"}.get(s, "look"); main.go(s.split("_")[0])
-		await wait(.5); await snap("ui_" + s); main.close_dialog()
+		else:
+			var x: String = s.get_slice("_", 1) if "_" in s else ""; var sc: Screens = main.screens
+			sc.tab = {"locker_w": "weapons", "locker_s": "style"}.get(s, "look"); sc.kind = x if s.begins_with("setup_") else "classic"
+			if x in CosmeticDB.SLOTS: sc.look_slot = x
+			sc.shop_tab = x if s.begins_with("shop_") else "offers"; sc.prog_tab = x if s.begins_with("progress_") else "missions"
+			if s == "results": _results()
+			else: main.go(s.split("_")[0])
+		await wait(.7); await snap("ui_" + s); main.close_dialog()
 	var i := 0
 	for ar in ArenaDB.ids(true):
 		i += 1
@@ -35,3 +41,7 @@ func _go() -> void:
 		main.start_battle({"mode": "boss", "arena": BossBrain.BOSSES[b].arena, "seed": 3, "fighters": [main.screens.bot_cfg(0, 1.0, 0), BossBrain.config(b)]}, []); main.match_node.fighters[0].hp = 600
 		await wait(8.5); await snap("boss_" + b)
 	get_tree().quit()
+
+func _results() -> void:
+	main.start_battle({"mode": "versus", "arena": "neon", "rounds": 1, "seed": 4, "kind": "classic", "fighters": [main.screens.me_cfg(0), main.screens.bot_cfg(1, .2, 1)]}, [[0, "auto"]])
+	var m: Match = main.match_node; m.fighters[0].stats.dmg = 212.0; m.fighters[0].stats.kos = 2; m.round_winner = 0; main._on_over(m.result())
