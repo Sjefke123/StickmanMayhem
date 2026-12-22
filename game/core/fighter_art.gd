@@ -32,7 +32,7 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	elif o.get("burn", false): col = col.lerp(Color("ff7a2e"), .35 + .25 * sin(t * 30))
 	col = col.lerp(Color.WHITE, clampf(flash, 0, 1) * .8)
 	if o.get("dead", false): col = col.lerp(Color("555a6a"), .45)
-	var line := INK; var w := 12.0 * s; var ow := w + 7.0 * s
+	var line := INK; var w := 9.5 * s; var ow := w + 5.5 * s
 	var skin: String = cos.skin
 	if skin == "outline": line = col; col = INK
 	elif skin == "skeleton": col = Color("f2efe2").lerp(col, .12)
@@ -40,8 +40,7 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	elif skin == "magma": line = Color("2a0f0a")
 	elif skin == "robot": col = col.lerp(Color("aab4c4"), .55)
 	var back := [[4, 5], [8, 9]]; var frontl := [[6, 7], [2, 3]]
-	var tor := ends(pose, 0, s); var hrot: float = pose[1].z; var head := Vector2(pose[1].x, pose[1].y) + Vector2(0, -4.5 * s).rotated(hrot); var hr := 21.0 * s
-	var gear := col.darkened(.42) if skin != "outline" else INK
+	var tor := ends(pose, 0, s); var hrot: float = pose[1].z; var head := Vector2(pose[1].x, pose[1].y) + Vector2(0, -4.5 * s).rotated(hrot); var hr := 20.0 * s
 	if cos.acc == "cape": _cape(c, tor[0], tor[1], dir, s, t, col, float(o.get("vx", 0.0)))
 	if cos.acc == "backpack":
 		var b: Vector2 = (tor[0] as Vector2).lerp(tor[1], .4) - Vector2(dir * 13 * s, 0)
@@ -52,25 +51,22 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 			for l in back + frontl: _limb(c, pose, l, s, q[1], w, q[0])
 			c.draw_line(tor[0] + q[0], tor[1] + q[0], q[1], w); c.draw_circle(head + q[0], hr, q[1])
 	for l in back: _limb(c, pose, l, s, line, ow, Vector2.ZERO)
-	for l in back: _limb(c, pose, l, s, col.darkened(.16) if skin != "outline" else col, w, Vector2.ZERO); _detail(c, pose, l, s, skin, col, t)
-	_boot(c, pose, 9, s, dir, line, gear.darkened(.15))
-	c.draw_line(tor[0], tor[1], line, ow + 5 * s, true); _cap(c, tor[1], ow * .5 + 1.5 * s, line); _cap(c, tor[0], ow * .5 + 2.5 * s, line)
+	for l in back: _limb(c, pose, l, s, col.darkened(.22) if skin != "outline" else col, w, Vector2.ZERO); _detail(c, pose, l, s, skin, col, t)
+	c.draw_line(tor[0], tor[1], line, ow, true); _cap(c, tor[1], ow * .5, line); _cap(c, tor[0], ow * .5, line)
 	for l in frontl: _limb(c, pose, l, s, line, ow, Vector2.ZERO)
-	c.draw_line(tor[0], tor[1], col, w + 5 * s, true); _cap(c, tor[1], w * .5 + 1.5 * s, col); _cap(c, tor[0], w * .5 + 2.5 * s, col)
+	c.draw_line(tor[0], tor[1], col, w, true); _cap(c, tor[1], w * .5, col); _cap(c, tor[0], w * .5, col)
 	if skin == "skeleton":
 		for i in 3:
 			var q: Vector2 = (tor[0] as Vector2).lerp(tor[1], .25 + i * .2); c.draw_line(q - Vector2(9, 0) * s, q + Vector2(9, 0) * s, INK, 3 * s)
-	if skin != "outline": _shine(c, tor[0], tor[1], s, col, dir, 1.4)
 	_detail(c, pose, [0], s, skin, col, t)
-	_limb(c, pose, frontl[0], s, col, w, Vector2.ZERO); _gloss(c, pose, frontl[0], s, skin, col, dir); _detail(c, pose, frontl[0], s, skin, col, t)
-	_boot(c, pose, 7, s, dir, line, gear)
+	_limb(c, pose, frontl[0], s, col, w, Vector2.ZERO); _detail(c, pose, frontl[0], s, skin, col, t)
 	# head
-	c.draw_circle(head, hr + 3.5 * s, line, true, -1, true); c.draw_circle(head, hr, col, true, -1, true)
+	c.draw_circle(head, hr + 2.8 * s, line, true, -1, true); c.draw_circle(head, hr, col, true, -1, true)
 	if skin != "outline":
 		c.draw_arc(head, hr - 2.6 * s, .25 if dir > 0 else 1.2, 1.95 if dir > 0 else 2.9, 14, col.darkened(.2), 4.6 * s, true)
 		c.draw_circle(head + Vector2(-dir * 6.5, -8.5) * s, 3.6 * s, Color(1, 1, 1, .6), true, -1, true)
 	if skin == "magma": c.draw_arc(head, hr * .6, 2.2, 4.4, 8, Color("ffb347"), 3 * s)
-	c.draw_set_transform(head, hrot, Vector2(dir, 1) * s * 1.24)
+	c.draw_set_transform(head, hrot, Vector2(dir, 1) * s * 1.18)
 	_face(c, cos, skin, o, t); _hat(c, cos, t, col)
 	c.draw_set_transform(Vector2.ZERO)
 	if cos.acc == "scarf":
@@ -90,8 +86,7 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 	if wid != "fists":
 		c.draw_set_transform(hand, Vector2(dir * cos(float(o.get("wang", .9))), -sin(float(o.get("wang", .9)))).angle(), Vector2(1, dir))
 		WeaponDB.draw(c, wid, t, s); c.draw_set_transform(Vector2.ZERO)
-	_limb(c, pose, frontl[1], s, col, w, Vector2.ZERO); _gloss(c, pose, frontl[1], s, skin, col, dir); _detail(c, pose, frontl[1], s, skin, col, t)
-	_glove(c, hand, s, line, gear); _glove(c, ends(pose, 5, s)[1], s, line, gear)
+	_limb(c, pose, frontl[1], s, col, w, Vector2.ZERO); _detail(c, pose, frontl[1], s, skin, col, t)
 	if o.get("blocking", false):
 		var m: Vector2 = (tor[0] as Vector2).lerp(tor[1], .3) + Vector2(dir * 20, 0) * s
 		c.draw_arc(m, 46 * s, (0.0 if dir > 0 else PI) - .95, (0.0 if dir > 0 else PI) + .95, 18, Color("ffffff", .75), 5 * s, true)
@@ -115,19 +110,10 @@ static func _limb(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float, c
 	var a := ends(pose, l[0], s); var b := ends(pose, l[1], s); var k: Vector2 = ((a[1] as Vector2) + b[0]) * .5 + off
 	c.draw_line(a[0] + off, k, col, w, true); c.draw_line(k, b[1] + off, col, w, true); _cap(c, k, w * .5, col); _cap(c, b[1] + off, w * .5, col); _cap(c, a[0] + off, w * .5, col)
 
-static func _gloss(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float, skin: String, col: Color, dir: float) -> void:
-	if skin == "outline": return
-	for i in l: var e := ends(pose, i, s); _shine(c, e[0], e[1], s, col, dir, 1.0)
-
-## Light stroke on the upper left side of a limb
-static func _shine(c: CanvasItem, a: Vector2, b: Vector2, s: float, col: Color, _dir: float, k: float) -> void:
-	var n := (b - a).orthogonal().normalized(); if n.dot(Vector2(-.6, -.8)) < 0: n = -n
-	n *= 2.4 * s * k; c.draw_line(a.lerp(b, .12) + n, a.lerp(b, .88) + n, col.lerp(Color.WHITE, .5), 2.4 * s, true)
-
 static func _detail(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float, skin: String, col: Color, t: float) -> void:
 	if skin in ["solid", "outline", "gold", "glitch", "skeleton"]: return
 	for i in l:
-		var e := ends(pose, i, s); var a: Vector2 = e[0]; var b: Vector2 = e[1]; var n := (b - a).orthogonal().normalized() * 5 * s
+		var e := ends(pose, i, s); var a: Vector2 = e[0]; var b: Vector2 = e[1]; var n := (b - a).orthogonal().normalized() * 4.6 * s
 		match skin:
 			"stripes": for q in [.3, .7]: c.draw_line(a.lerp(b, q) - n, a.lerp(b, q) + n, col.darkened(.45), 4 * s)
 			"robot": c.draw_circle(b, 4.5 * s, INK); c.draw_circle(b, 2.5 * s, Color("19e3ff")); c.draw_line(a.lerp(b, .5) - n, a.lerp(b, .5) + n, INK, 2 * s)
@@ -146,18 +132,6 @@ static func _eye(c: CanvasItem, p: Vector2, k: Color, t: float, big: float) -> v
 	for i in 16: var a := Vector2.from_angle(i * TAU / 16); q.append(p + a * Vector2(5.4 + big, 7.2 + big)); u.append(p + a * Vector2(3.9 + big, 5.7 + big))
 	c.draw_colored_polygon(q, INK); c.draw_colored_polygon(u, Color.WHITE)
 	c.draw_circle(p + Vector2(1.3, .6), 2.7, INK, true, -1, true); c.draw_circle(p + Vector2(.4, -1), 1, Color.WHITE)
-
-## Boot at the end of a lower leg
-static func _boot(c: CanvasItem, pose: PackedVector3Array, i: int, s: float, dir: float, line: Color, col: Color) -> void:
-	var a: float = pose[i].z; var p: Vector2 = ends(pose, i, s)[1]
-	c.draw_set_transform(p, a, Vector2(dir, 1) * s)
-	var q := PackedVector2Array([Vector2(-7, -9), Vector2(6, -9), Vector2(7, -4), Vector2(14, -2), Vector2(17, 2), Vector2(16, 6), Vector2(-8, 6)])
-	var o := q.duplicate(); o.append(q[0]); c.draw_polyline(o, line, 7, true); for v in q: c.draw_circle(v, 3.5, line)
-	c.draw_colored_polygon(q, col); c.draw_line(Vector2(-8, 5), Vector2(16, 5), Color("f4f6fb") if line == INK else line, 2.6); c.draw_line(Vector2(-5, -6.5), Vector2(4.5, -6.5), col.lerp(Color.WHITE, .45), 2.4)
-	c.draw_set_transform(Vector2.ZERO)
-
-static func _glove(c: CanvasItem, p: Vector2, s: float, line: Color, col: Color) -> void:
-	c.draw_circle(p, 11 * s, line, true, -1, true); c.draw_circle(p, 7.8 * s, col, true, -1, true); c.draw_circle(p + Vector2(-2.4, -2.6) * s, 2.3 * s, col.lerp(Color.WHITE, .6), true, -1, true)
 
 static func _face(c: CanvasItem, cos: Dictionary, skin: String, o: Dictionary, t: float) -> void:
 	var k := INK if skin != "outline" else Color.WHITE

@@ -2,6 +2,7 @@
 
 ## Getest
 
+- **Bewegen en vechten**: lopen, hoge en lage sprong, duikrol, muursprong, combo van drie slagen en opstaan (`tests/run_game_tests.sh basics`).
 - **Spel zonder beeld**: natuurkunde, alle wapens, alle arena's, alle vijf bazen en survival (`tests/run_game_tests.sh`).
 - **Online**: aparte spelers tegen de echte server. Matchmaking, privékamer met code, verbinding weg en weer terug, zelfde winnaar bij beide spelers, ranglijst (`tests/online_test.js`).
 - **Backend**: accounts, rollen, releases, community en beveiliging (`tests/backend.test.js`).

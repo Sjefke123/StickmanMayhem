@@ -77,10 +77,21 @@ func basics() -> void:
 	for i in 40: f.feed(0, 0, 0); await physics_frame
 	# 3 jump
 	var y0 := f.torso.position.y; var top := y0
-	f.feed(0, 0, Fighter.JUMP)
+	for i in 70: f.feed(0, 0, Fighter.JUMP); await physics_frame; top = minf(top, f.torso.position.y)
+	print("jump ", y0 - top); var full := y0 - top
+	check(full > 140 and full < 330, "jump height")
+	for i in 40: f.feed(0, 0, 0); await physics_frame
+	top = f.torso.position.y; y0 = top; f.feed(0, 0, Fighter.JUMP)
 	for i in 70: await physics_frame; f.feed(0, 0, 0); top = minf(top, f.torso.position.y)
-	print("jump ", y0 - top)
-	check(y0 - top > 140 and y0 - top < 330, "jump height")
+	print("tap jump ", y0 - top); check(y0 - top > 60 and y0 - top < full * 0.8, "a tap gives a lower jump")
+	# dodge: fast, short and unhittable
+	x0 = f.torso.position.x; f.feed(1, 0, Fighter.BLOCK); await physics_frame; check(f.dash_t > 0 and f.invuln > 0, "block while moving dodges")
+	for i in 50: f.feed(0, 0, 0); await physics_frame
+	# three light attacks chain
+	var seen := {}
+	for i in 90: f.feed(0, 0, Fighter.ATTACK if i % 10 < 4 else 0); await physics_frame; seen[f.combo] = true
+	check(seen.has(1) and seen.has(2) and seen.has(3), "three-hit chain")
+	for i in 40: f.feed(0, 0, 0); await physics_frame
 	# 5 specials
 	for st in CosmeticDB.STYLES:
 		var h := human(0); h.cosmetics = {"style": st}
@@ -98,6 +109,22 @@ func basics() -> void:
 	for i in 60: mb.fighters[1].feed(0, 0, Fighter.BLOCK); mb.fighters[0].feed(0, 0, Fighter.ATTACK if i > 20 else 0); await physics_frame
 	check(mb.fighters[1].stats.blocks > 0, "block works")
 	mb.get_parent().queue_free(); m.get_parent().queue_free()
+	# wall slide and wall jump, next to the left block of the castle
+	var c := mk({"arena": "castle", "fighters": [human(0), human(1)], "items": false}); await frames(260)
+	var h: Fighter = c.fighters[0]
+	h.teleport(Vector2(-524, 150)); var slid := false; var away := 0.0
+	for i in 14: h.feed(-1, 0, 0); await physics_frame; slid = slid or h.wall < 0.0
+	check(slid, "slides along a wall")
+	for i in 12: h.feed(-1 if i < 1 else 0, 0, Fighter.JUMP); await physics_frame; away = maxf(away, h.torso.linear_velocity.x)
+	check(away > 200.0, "jumps away from the wall")
+	# getting up: pressing jump shortens a tumble
+	var up := []
+	for tap in [false, true]:
+		for i in 90: h.feed(0, 0, 0); await physics_frame
+		h.knock_out(1.2); var n := 0
+		while h.limp and n < 200: h.feed(0, 0, Fighter.JUMP if tap and n % 8 < 3 else 0); await physics_frame; n += 1
+		up.append(n)
+	print("tumble frames ", up); check(up[1] < up[0], "jump gets you up sooner")
 
 func arenas(list: Array) -> void:
 	var ms := {}

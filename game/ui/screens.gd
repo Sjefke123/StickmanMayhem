@@ -48,11 +48,12 @@ func how_to() -> Control:
 	var rows := [["Move", "WASD / ← →", "Left stick"], ["Jump", "Space / W / ↑", "A"], ["Attack", "F / J", "X"], ["Heavy", "G / K", "Y"], ["Block", "H / L", "LB"], ["Special", "R / U", "B"], ["Swap weapon", "Q / I", "RB"]]
 	if touch:
 		v.remove_child(g); g.queue_free()
-		var tc := TouchControls.new(); tc.editing = false; tc.custom_minimum_size = Vector2(1000, 430); v.add_child(tc)
+		var tc := TouchControls.new(); tc.editing = false; tc.custom_minimum_size = Vector2(1000, 400); v.add_child(tc)
 		tc.set_process_input(false)
 	else:
 		for r in rows: g.add_child(UiKit.label(T.t(r[0]), 25, UiKit.TXT)); g.add_child(UiKit.label(r[1], 25, UiKit.CYAN)); g.add_child(UiKit.label(r[2], 25, UiKit.DIM))
 	v.add_child(UiKit.label(T.t("Hold a direction and press attack to aim"), 22, UiKit.DIM))
+	for s in ["Hold jump to jump higher, tap for a small hop. Down makes you fall faster.", "Block while running is a dodge straight through your opponent.", "Three light attacks in a row: the third hits hard.", "Slide down a wall and press jump to leap away from it.", "Knocked down? Press jump to get up sooner."]: v.add_child(UiKit.label(T.t(s), 21, UiKit.DIM))
 	v.add_child(UiKit.button(T.t("Got it"), main.close_dialog, "primary")); return v
 
 func _about(root: Control, _a) -> void:

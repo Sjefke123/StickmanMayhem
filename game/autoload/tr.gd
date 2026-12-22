@@ -21,7 +21,8 @@ const NL := {
 	"Update available": "Update beschikbaar", "Version %s is out. You have %s.": "Versie %s is uit. Jij hebt %s.", "Open download page": "Open downloadpagina", "Later": "Later", "The page shows how to install the update. Your progress stays saved.": "Op de pagina staat hoe je de update installeert. Je voortgang blijft bewaard.",
 	"Wins": "Gewonnen", "No scores yet. Be the first.": "Nog geen scores. Wees de eerste.", "Loading...": "Laden...", "Shockwave": "Schokgolf", "Dash Strike": "Sprintklap", "Second Wind": "Tweede adem", "Fire Nova": "Vuurnova", "Ice Nova": "IJsnova", "Black Hole": "Zwart gat",
 	"Move": "Bewegen", "Jump": "Springen", "Attack": "Aanval", "Heavy": "Zware aanval", "Special": "Special", "Swap weapon": "Wissel wapen", "Controls": "Besturing", "Choose your boss": "Kies je baas", "Enter the cup": "Doe mee", "Two players vs boss": "Met z'n tweeën",
-	"How to play": "Zo speel je", "Got it": "Begrepen", "About": "Over",
+	"How to play": "Zo speel je", "Got it": "Begrepen",
+	"Hold jump to jump higher, tap for a small hop. Down makes you fall faster.": "Houd springen vast om hoger te springen, tik voor een sprongetje. Omlaag laat je sneller vallen.", "Block while running is a dodge straight through your opponent.": "Blokkeren tijdens het rennen is een duikrol dwars door je tegenstander.", "Three light attacks in a row: the third hits hard.": "Drie gewone slagen achter elkaar: de derde komt hard aan.", "Slide down a wall and press jump to leap away from it.": "Glijd langs een muur en druk op springen om je af te zetten.", "Knocked down? Press jump to get up sooner.": "Omgeslagen? Druk op springen om sneller op te staan.", "About": "Over",
 }
 func t(k: String) -> String:
 	if lang == "nl" and NL.has(k): return NL[k]

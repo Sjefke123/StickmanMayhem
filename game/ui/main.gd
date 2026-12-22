@@ -34,6 +34,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.has("--shots"): add_child(load("res://tests/shots.gd").new())
 	elif a.has("--media"): add_child(load("res://tests/media.gd").new())
+	elif a.has("--moves"): add_child(load("res://tests/moves.gd").new())
 	elif a.has("--netbot"): add_child(load("res://tests/net_bot.gd").new())
 	elif not update_checked: _check_update()
 

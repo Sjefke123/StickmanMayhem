@@ -12,12 +12,13 @@ const PARTS := [
 	["torso", 24.0, 8.0, 3.0, -1, 0.30], ["head", 15.0, 15.0, 0.8, 0, 0.22],
 	["uarm_r", 12.0, 5.0, 0.35, 0, 0.42], ["larm_r", 12.0, 5.0, 0.3, 2, 0.42],
 	["uarm_l", 12.0, 5.0, 0.35, 0, 0.42], ["larm_l", 12.0, 5.0, 0.3, 4, 0.42],
-	["uleg_r", 13.5, 6.0, 0.5, 0, 0.5], ["lleg_r", 13.5, 6.0, 0.4, 6, 0.5],
-	["uleg_l", 13.5, 6.0, 0.5, 0, 0.5], ["lleg_l", 13.5, 6.0, 0.4, 8, 0.5],
+	["uleg_r", 13.5, 6.0, 0.5, 0, 0.68], ["lleg_r", 13.5, 6.0, 0.4, 6, 0.68],
+	["uleg_l", 13.5, 6.0, 0.5, 0, 0.68], ["lleg_l", 13.5, 6.0, 0.4, 8, 0.68],
 ]
-const STAND := 78.0
-const RUN_SPEED := 430.0
-const JUMP_SPEED := 850.0
+const STAND := 76.0
+const RUN_SPEED := 480.0
+const JUMP_SPEED := 880.0
+const LEG := 27.0           # length of an upper or lower leg
 
 var match_ref: Node
 var idx := 0
@@ -64,6 +65,17 @@ var coyote := 0.0
 var jump_buf := 0.0
 var air_jumps := 1
 var drop_t := 0.0
+var jumping := false       # rising from a jump that can still be cut short
+var wall := 0.0            # side of the wall we slide along, 0 when none
+var wall_t := 0.0
+var flip := 0.0            # remaining part of a somersault, 1 to 0
+var flip_dir := 1.0
+var dodge_cd := 0.0
+var atk_buf := 0.0
+var buf_kind := ""
+var combo := 0             # step of the three-hit chain
+var combo_t := 0.0
+var foot_ph := 0.0
 var limp := false
 var limp_t := 0.0
 var poise := 0.0
@@ -78,7 +90,6 @@ var block_t := 0.0
 var aim := 0.0            # radians, up is positive
 var wang := 0.9           # weapon angle in facing space
 var tip_prev := Vector2.ZERO
-var run_ph := 0.0
 var burn := 0.0
 var frost := 0.0
 var frozen := 0.0
@@ -232,6 +243,7 @@ func reset_round(p: Vector2) -> void:
 	last_hitter = -1
 	slot = 0; weapon = loadout[0]
 	_refill()
+	combo = 0; combo_t = 0.0; flip = 0.0; atk_buf = 0.0; wall = 0.0; dodge_cd = 0.0
 	set_limp(false)
 	dir = 1.0 if p.x < 0 else -1.0
 	teleport(p)
@@ -243,7 +255,7 @@ func set_limp(on: bool) -> void:
 
 func knock_out(t: float) -> void:
 	limp_t = maxf(limp_t, t)
-	atk = ""
+	atk = ""; flip = 0.0; combo = 0; atk_buf = 0.0
 	blocking = false
 	set_limp(true)
 
@@ -290,6 +302,10 @@ func tick(dt: float) -> void:
 	_status(dt)
 	var g_scale := 1.0
 	if float_t > 0.0: g_scale = -0.12
+	elif not grounded and not limp and not is_boss:
+		# a floaty top and a quick way down make jumps easier to steer
+		if torso.linear_velocity.y > 90.0: g_scale = 1.75 if iy > 0.6 else 1.18
+		if wall != 0.0 and torso.linear_velocity.y > 0.0: g_scale = 0.35
 	if dash_t > 0.0: g_scale = 0.1
 	for b in parts: b.gravity_scale = g_scale
 	var side: float = match_ref.arena.side_force()
@@ -299,14 +315,16 @@ func tick(dt: float) -> void:
 		_muscles(0.0)
 		return
 	if limp:
-		limp_t -= dt
-		if limp_t <= 0.0 and frozen <= 0.0 and (torso.linear_velocity.length() < 260.0 or limp_t < -1.2):
+		# pressing jump while tumbling gets you up sooner
+		limp_t -= dt * (1.0 if not (edges & JUMP) else 9.0); edges &= ~JUMP
+		if limp_t <= 0.0 and frozen <= 0.0 and (torso.linear_velocity.length() < 420.0 or limp_t < -0.25):
 			set_limp(false)
-			invuln = 0.25
+			invuln = 0.3; air_jumps = 1
 			poise = 0.0
 	_ground(dt)
 	poise = maxf(0.0, poise - dt * 16.0)
-	invuln = maxf(0.0, invuln - dt)
+	invuln = maxf(0.0, invuln - dt); dodge_cd = maxf(0.0, dodge_cd - dt); atk_buf = maxf(0.0, atk_buf - dt); combo_t = maxf(0.0, combo_t - dt); flip = maxf(0.0, flip - dt / 0.36)
+	if combo_t <= 0.0 and atk == "": combo = 0
 	var can_act := not limp and frozen <= 0.0 and shock <= 0.0
 	if can_act: _act(dt)
 	else:
@@ -367,6 +385,19 @@ func _ground(dt: float) -> void:
 		coyote = maxf(0.0, coyote - dt)
 	squash = maxf(0.0, squash - dt * 5.0)
 
+## Finds a wall right next to the body so that it can be slid along and jumped from.
+func _wall() -> void:
+	wall = 0.0
+	if grounded or limp or is_boss: return
+	var sp := get_world_2d().direct_space_state
+	for sd in [-1.0, 1.0]:
+		var q := PhysicsRayQueryParameters2D.create(torso.position, torso.position + Vector2(sd * 26.0 * size, 0), 1)
+		var h := sp.intersect_ray(q)
+		if h and absf(h.normal.x) > 0.8 and (ix * sd > 0.3 or (wall_t > 0.0 and absf(ix) < 0.3)): wall = sd
+	if wall != 0.0:
+		wall_t = 0.14; air_jumps = 1
+		if torso.linear_velocity.y > 170.0: for b in parts: b.linear_velocity.y = lerpf(b.linear_velocity.y, 170.0, 0.3)
+
 func _hover(strength: float) -> void:
 	if not grounded: return
 	var target := ground_y - (STAND - squash * 14.0) * size
@@ -378,6 +409,8 @@ func _hover(strength: float) -> void:
 
 func _move(dt: float) -> void:
 	_hover(1.0)
+	wall_t = maxf(0.0, wall_t - dt); var was_wall := wall; _wall()
+	if wall != 0.0: was_wall = wall
 	var w: Dictionary = WeaponDB.get_w(weapon)
 	var spd := RUN_SPEED * speed_mul * (1.0 - float(w.weight) * 0.32)
 	if frost > 0.0: spd *= 0.5
@@ -389,19 +422,28 @@ func _move(dt: float) -> void:
 	if grounded and ground_obj: gv = match_ref.arena.surface_velocity(ground_obj, torso.position.x)
 	if dash_t <= 0.0:
 		var want := ix * spd + gv.x
-		var grip: float = lerpf(1.0, match_ref.arena.data.grip, 0.85) if grounded else 0.42
-		var dv: float = clampf(want - torso.linear_velocity.x, -4200.0 * dt * grip, 4200.0 * dt * grip)
+		var grip: float = lerpf(1.0, match_ref.arena.data.grip, 0.85) if grounded else 0.62
+		var dv: float = clampf(want - torso.linear_velocity.x, -6400.0 * dt * grip, 6400.0 * dt * grip)
 		if not grounded and absf(ix) < 0.1: dv *= 0.25
 		for b in parts: b.linear_velocity.x += dv * 0.8
 		(torso as RigidBody2D).linear_velocity.x += dv * 0.2
 	if absf(ix) > 0.15 and atk == "": dir = signf(ix)
 	jump_buf = maxf(0.0, jump_buf - dt)
-	if edges & JUMP: jump_buf = 0.12
+	if edges & JUMP: jump_buf = 0.14
+	if jumping and not is_bot and not (held & JUMP) and torso.linear_velocity.y < -260.0:
+		for b in parts: b.linear_velocity.y *= 0.72
+		jumping = false
+	if torso.linear_velocity.y > 0.0: jumping = false
 	if jump_buf > 0.0:
 		if iy > 0.6 and grounded and ground_obj and ground_obj is CollisionObject2D and ground_obj.collision_layer == 8:
 			drop_t = 0.28; jump_buf = 0.0; grounded = false
+		elif coyote <= 0.0 and wall_t > 0.0 and was_wall != 0.0:
+			jump_buf = 0.0; wall_t = 0.0; wall = 0.0; dir = -was_wall; jumping = true
+			set_velocity_all(Vector2(-was_wall * 560.0, -JUMP_SPEED * 0.94))
+			match_ref.fx("jump", center() + Vector2(was_wall * 20.0, 30))
 		elif coyote > 0.0 or air_jumps > 0:
-			if coyote <= 0.0: air_jumps -= 1
+			if coyote <= 0.0: air_jumps -= 1; flip = 1.0; flip_dir = signf(ix) if absf(ix) > 0.15 else dir
+			jumping = true
 			coyote = 0.0; jump_buf = 0.0; grounded = false
 			var js := JUMP_SPEED * (0.72 if sink else 1.0) * (0.8 if frost > 0.0 else 1.0) * sqrt(float(match_ref.arena.data.gravity) / 1700.0)
 			for b in parts: b.linear_velocity.y = -js
@@ -418,11 +460,20 @@ func _act(dt: float) -> void:
 	var was := blocking
 	blocking = bool(held & BLOCK) and atk == ""
 	block_t = 0.0 if not blocking else (block_t + dt if was else 0.0)
-	if atk == "" and not blocking:
+	# block while running is a dodge through the opponent
+	if edges & BLOCK and absf(ix) > 0.5 and atk == "" and dodge_cd <= 0.0 and not is_boss and not (is_bot and not _floor_ahead(260.0)):
+		dash_t = 0.17; invuln = maxf(invuln, 0.24); dodge_cd = 0.75; dir = signf(ix); flip = 1.0 if grounded else 0.0; flip_dir = dir
+		set_velocity_all(Vector2(dir * 980.0, 0.0 if grounded else -40.0)); match_ref.fx("dodge", center(), {"r": dir})
+	# a press during the previous swing is kept and used as soon as possible
+	if edges & HEAVY: atk_buf = 0.22; buf_kind = "heavy"
+	elif edges & ATTACK: atk_buf = 0.22; buf_kind = "light"
+	if atk == "" and not blocking and dash_t <= 0.0:
 		if edges & SPECIAL and energy >= 100.0: _special()
-		elif edges & HEAVY: _start("heavy")
-		elif edges & ATTACK or held & ATTACK: _start("light")
+		elif atk_buf > 0.0: atk_buf = 0.0; _start(buf_kind)
+		elif held & ATTACK: _start("light")
 	edges &= JUMP
+
+func _floor_ahead(d: float) -> bool: return match_ref.arena.ground_below(center().x + (signf(ix) if absf(ix) > 0.15 else dir) * d, center().y, 420.0)
 
 func _start(kind: String) -> void:
 	var w := WeaponDB.get_w(weapon)
@@ -435,10 +486,15 @@ func _start(kind: String) -> void:
 	atk_hits = {}
 	fired = false
 	atk_arm = 1 - atk_arm
-	atk_dur = float(w.cd) * (1.65 if kind == "heavy" else 1.0) * (1.35 if frost > 0.0 else 1.0)
+	if kind == "light" and not w.has("proj") and not is_boss: combo = combo % 3 + 1; combo_t = 9.0
+	else: combo = 0
+	atk_dur = float(w.cd) * (0.86 if combo in [1, 2] else 1.0) * (1.65 if kind == "heavy" else 1.0) * (1.35 if frost > 0.0 else 1.0)
 	_auto_aim(w)
 	if w.swing != "shoot":
 		var lunge := (250.0 if kind == "light" else 380.0) * (1.0 if grounded else 0.6)
+		if combo == 3: lunge *= 1.45
+		if is_bot and not _floor_ahead(170.0): lunge = 0.0
+		if iy > 0.6 and not grounded: add_velocity(Vector2(dir * 60.0, 420.0))
 		if absf(iy) < 0.5: add_velocity(Vector2(dir * lunge * (0.6 if absf(ix) < 0.1 else 0.8), 0))
 	match_ref.fx("swing_heavy" if kind == "heavy" else "swing", hand())
 
@@ -464,7 +520,8 @@ func _attack_tick(dt: float) -> void:
 	atk_t += dt
 	var p := atk_t / atk_dur
 	if p >= 1.0:
-		atk = ""
+		atk = ""; combo_t = 0.32
+		if combo == 3: combo = 0
 		return
 	if atk == "special": return
 	var w := WeaponDB.get_w(weapon)
@@ -480,7 +537,7 @@ func _attack_tick(dt: float) -> void:
 	var rad := 9.0 * size
 	if weapon == "fists":
 		rad = 13.0 * size
-		if atk == "heavy": a = joint_pos(6); b = end_pos(7) + Vector2(dir * 16, 0) * size
+		if atk == "heavy" or combo == 3: a = joint_pos(6); b = end_pos(7) + Vector2(dir * 16, 0) * size
 		else:
 			a = joint_pos(4 if atk_arm else 2); b = end_pos(5 if atk_arm else 3) + Vector2(dir * 14, 0) * size
 	for pass_i in 2:
@@ -492,13 +549,15 @@ func _attack_tick(dt: float) -> void:
 			if h[0] <= rad:
 				atk_hits[f.idx] = true
 				var head: bool = h[1] == 1
-				var kb: float = (330.0 if atk == "light" else 640.0) * float(w.kb) * (1.0 + 0.4 * (size - 1.0))
+				var kb: float = (330.0 if atk == "light" else 640.0) * float(w.kb) * (1.0 + 0.4 * (size - 1.0)) * (1.75 if combo == 3 else (0.8 if combo > 0 else 1.0))
 				var v := Vector2(dir, -0.42 if atk == "light" else -0.72).normalized() * kb
+				if combo == 2: v = Vector2(dir * 0.55, -0.85) * kb
+				if iy > 0.6 and not grounded: v = Vector2(dir * 0.35, 0.95) * kb; for b2 in parts: b2.linear_velocity.y = -430.0
 				if w.swing == "overhead" and not f.grounded: v.y = kb * 0.8
-				var done: float = f.take_hit(dmg * (1.35 if head else 1.0), v, w.fx, self, h[2], h[1])
+				var done: float = f.take_hit(dmg * (1.35 if head else 1.0) * (1.25 if combo == 3 else 1.0), v, w.fx, self, h[2], h[1])
 				if done > 0.0:
 					if head: stats.headshots += 1
-					match_ref.fx("hit_heavy" if atk == "heavy" or dmg > 17 else "hit", h[2], {"c": w.color, "d": done, "h": head})
+					match_ref.fx("hit_heavy" if atk == "heavy" or combo == 3 or dmg > 17 else "hit", h[2], {"c": w.color, "d": done, "h": head})
 		for pr in match_ref.props:
 			if pr.hp > 0 and not atk_hits.has(pr.body) and Geometry2D.get_closest_point_to_segment(pr.body.position, s0, b).distance_to(pr.body.position) < 34.0:
 				atk_hits[pr.body] = true
@@ -605,23 +664,38 @@ var _t := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 func _pose(dt: float) -> void:
 	var vx: float = torso.linear_velocity.x
 	var run := clampf(absf(vx) / 300.0, 0.0, 1.0) if absf(ix) > 0.1 else 0.0
-	run_ph += vx * dir * dt / (34.0 * size)
-	var s := sin(run_ph); var c := cos(run_ph)
 	var br := sin(clock * 3.2) * 0.06
-	var lean := dir * 0.04 + clampf(vx / 430.0, -1.0, 1.0) * 0.2
+	var lean := dir * 0.04 + clampf(vx / 480.0, -1.0, 1.0) * 0.26
 	var uar := 0.55 + br; var lar := 1.6 + br; var ual := 0.35 - br; var lal := 1.35 - br
-	var ulr := 0.16; var llr := -0.02; var ull := -0.14; var lll := -0.26
+	var ulr := 0.3; var llr := 0.0; var ull := -0.2; var lll := -0.5
 	var w_t := 0.95
-	if grounded and run > 0.05:
-		ulr = lerpf(ulr, s * 0.95 + 0.1, run); llr = ulr - lerpf(0.2, 0.25 + maxf(0.0, c) * 1.3, run)
-		ull = lerpf(ull, -s * 0.95 + 0.1, run); lll = ull - lerpf(0.2, 0.25 + maxf(0.0, -c) * 1.3, run)
-		ual = lerpf(ual, s * 0.9, run); lal = ual + 1.1
-		if weapon == "fists": uar = lerpf(uar, -s * 0.9, run); lar = uar + 1.1
-	elif not grounded:
+	if grounded:
+		# Legs follow the feet: the standing foot stays on its spot while the other one swings forward.
+		var hip := end_pos(0); var floor_y := (ground_y - hip.y) / size - 6.0
+		var stride := lerpf(16.0, 37.0, clampf(absf(vx) / 480.0, 0.0, 1.0)); var move := clampf(absf(vx) / 90.0, 0.0, 1.0)
+		foot_ph = fposmod(foot_ph + vx * dir * dt / (4.0 * stride * size), 1.0)
+		for k in 2:
+			var u := fposmod(foot_ph + k * 0.5, 1.0); var fx_: float; var lift := 0.0
+			if u < 0.5: fx_ = lerpf(stride, -stride, u * 2.0)
+			else: var q := (u - 0.5) * 2.0; fx_ = lerpf(-stride, stride, smoothstep(0.0, 1.0, q)); lift = sin(q * PI) * (10.0 + 13.0 * run)
+			var foot := Vector2(lerpf(15.0 if k == 0 else -15.0, fx_ + 3.0, move), floor_y - lift * move)
+			var leg := _leg(foot)
+			if k == 0: ulr = leg.x; llr = leg.y
+			else: ull = leg.x; lll = leg.y
+		br += sin(clock * 6.4) * 0.03 * (1.0 - move)
+		lean += dir * squash * 0.25
+		if run > 0.05:
+			var sw := cos(foot_ph * TAU) * run
+			ual = lerpf(ual, -sw * 1.0 + 0.1, run); lal = ual + 1.25
+			if weapon == "fists": uar = lerpf(uar, sw * 1.0 + 0.1, run); lar = uar + 1.25
+	elif wall != 0.0:
+		dir = wall; ulr = 1.35; llr = -0.35; ull = 0.35; lll = -0.75; ual = 2.6; lal = 2.9; lean = -wall * 0.1
+	else:
 		var up := clampf(-torso.linear_velocity.y / 700.0, -1.0, 1.0)
-		ulr = 0.75; llr = -0.35; ull = 0.05 + up * 0.2; lll = -0.85
-		ual = 1.3 - up; lal = ual + 0.5
-		if weapon == "fists": uar = 1.6 - up; lar = uar + 0.4
+		if up > 0.0: ulr = 1.25; llr = -0.45; ull = -0.1 - up * 0.35; lll = -0.8 - up * 0.3
+		else: ulr = 0.65; llr = 0.2 + up * 0.2; ull = -0.35; lll = -0.75
+		ual = 1.5 - up * 1.3; lal = ual + 0.6
+		if weapon == "fists": uar = 1.7 - up; lar = uar + 0.5
 	var wd: Dictionary = WeaponDB.get_w(weapon)
 	if blocking:
 		uar = 1.25; lar = 2.45; ual = 1.1; lal = 2.3; w_t = 1.45
@@ -637,7 +711,11 @@ func _pose(dt: float) -> void:
 	elif atk != "" and atk != "special":
 		var p := atk_t / atk_dur
 		var a := smoothstep(0.0, 0.26, p); var b := smoothstep(0.28, 0.5, p)
-		match wd.swing:
+		var sw: String = wd.swing
+		if combo == 2 and sw in ["slash", "overhead"]: sw = "rise"
+		elif combo == 3 and sw in ["slash", "thrust"]: sw = "spin" if sw == "thrust" else "overhead"
+		match sw:
+			"rise": uar = lerpf(lerpf(uar, -0.5, a), 2.0 + aim, b); lar = lerpf(lerpf(lar, 0.1, a), 2.3 + aim, b); w_t = lerpf(lerpf(w_t, -1.2, a), 1.5 + aim, b); lean += dir * lerpf(0.25 * a, -0.12, b)
 			"slash": uar = lerpf(lerpf(uar, 2.7, a), 0.85 + aim, b); lar = lerpf(lerpf(lar, 3.1, a), 1.15 + aim, b); w_t = lerpf(lerpf(w_t, 2.3, a), -0.55 + aim, b); lean += dir * lerpf(-0.18 * a, 0.28, b)
 			"overhead": uar = lerpf(lerpf(uar, 3.1, a), 0.7 + aim, b); lar = lerpf(lerpf(lar, 3.5, a), 0.95 + aim, b); w_t = lerpf(lerpf(w_t, 2.7, a), -0.85 + aim, b); ual = uar * .9; lal = lar * .9; lean += dir * lerpf(-0.3 * a, 0.42, b)
 			"thrust": uar = lerpf(lerpf(uar, -0.4, a), 1.55 + aim, b); lar = lerpf(lerpf(lar, 1.3, a), 1.57 + aim, b); w_t = lerpf(0.1, aim, b); lean += dir * 0.2 * b
@@ -645,18 +723,27 @@ func _pose(dt: float) -> void:
 			"shoot": uar = 1.57 + aim; lar = 1.57 + aim; w_t = aim; ual = 1.3 + aim; lal = 1.75 + aim
 			"throw": uar = lerpf(lerpf(uar, 3.3, a), 1.4 + aim, b); lar = lerpf(lerpf(lar, 3.7, a), 1.4 + aim, b); w_t = lerpf(2.4, 0.2, b)
 			"punch":
-				if atk == "heavy":
+				if atk == "heavy" or combo == 3:
 					ulr = lerpf(lerpf(ulr, -0.5, a), 1.75 + aim * .6, b); llr = lerpf(lerpf(llr, -1.6, a), 1.65 + aim * .6, b); lean -= dir * 0.4 * b; ual = 2.0; lal = 2.4
 				elif atk_arm: ual = lerpf(lerpf(ual, -0.5, a), 1.6 + aim, b); lal = lerpf(lerpf(lal, 1.5, a), 1.6 + aim, b); lean += dir * 0.22 * b
 				else: uar = lerpf(lerpf(uar, -0.5, a), 1.6 + aim, b); lar = lerpf(lerpf(lar, 1.5, a), 1.6 + aim, b); lean += dir * 0.22 * b
 		if p > 0.72: w_t = lerpf(w_t, 0.95, (p - 0.72) / 0.28)
 	elif atk == "special": uar = 2.9; lar = 3.0; ual = 2.9; lal = 3.0
 	elif wd.has("proj"): w_t = 0.25
-	if dash_t > 0.0: lean = dir * 1.1
+	if dash_t > 0.0 and flip <= 0.0: lean = dir * 1.1
+	if flip > 0.0 and atk == "": ulr = 1.9; llr = 0.0; ull = 1.6; lll = -0.3; ual = 1.4; lal = 2.2
 	wang = lerpf(wang, w_t, 0.45 if atk != "" else 0.25)
 	_t[0] = lean; _t[1] = lean * 0.4
 	_t[2] = -dir * uar; _t[3] = -dir * lar; _t[4] = -dir * ual; _t[5] = -dir * lal
 	_t[6] = -dir * ulr; _t[7] = -dir * llr; _t[8] = -dir * ull; _t[9] = -dir * lll
+	if flip > 0.0 and atk == "":
+		var turn := flip_dir * TAU * (1.0 - flip)
+		for i in 10: _t[i] += turn
+
+## Two-bone reach: angles of the upper and lower leg that put the foot at t (x is forward, y is down, unscaled).
+static func _leg(t: Vector2) -> Vector2:
+	var d := clampf(t.length(), 12.0, LEG * 2.0 - 0.3); var base := atan2(t.x, maxf(t.y, 1.0)); var k := acos(d / (LEG * 2.0))
+	return Vector2(base + k, base - k)
 
 func _muscles(power: float) -> void:
 	if power <= 0.0: return
@@ -664,5 +751,5 @@ func _muscles(power: float) -> void:
 	for i in 10:
 		var b: RigidBody2D = parts[i]
 		var err := wrapf(_t[i] - b.rotation, -PI, PI)
-		var want := clampf(err * 22.0, -26.0, 26.0)
+		var want := clampf(err * 27.0, -34.0, 34.0)
 		b.angular_velocity = lerpf(b.angular_velocity, want, minf(PARTS[i][5] * power * (boost if i >= 2 and i < 8 else 1.0), 0.85))

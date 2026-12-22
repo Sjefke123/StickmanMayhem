@@ -197,6 +197,7 @@ func _on_fx(n: String, p: Vector2, d: Dictionary) -> void:
 		"parry":
 			_snd("parry"); burst(p, 16, 480, Color("fff3a0"), 9, .35, 0, 4); text(p, Tr.t("PARRY!"), Color("19e3ff"), 40, .9); impact(6, .09, 25)
 		"jump": _snd("jump", -7); burst(p, 4, 120, Color(1, 1, 1, .6), 8, .3, 0, 2)
+		"dodge": _snd("swing", -6); burst(p + Vector2(0, 50), 7, 200, Color(1, 1, 1, .55), 9, .3, -40, 2)
 		"land": _snd("land", -5); burst(p, 6, 170, Color(1, 1, 1, .6), 9, .35, -60, 2)
 		"boom":
 			var r := float(d.get("r", 70)); _snd("boom" if r > 80 else "cannon"); rings.append({"k": "ring", "p": p, "r": r, "a": 0.0, "d": .35, "c": Color("ffcf4a")})
@@ -230,7 +231,7 @@ func _on_fx(n: String, p: Vector2, d: Dictionary) -> void:
 		"dot_bleed": burst(p, 4, 130, Color("c21f3a"), 5, .5, 900)
 		"spawn_in": burst(p, 14, 260, Color("b05cff"), 9, .5, 0); _snd("vortex", -6)
 		"proj_hit": burst(p, 5, 190, Color.WHITE, 5, .25, 300, 1)
-		"fight": _snd("fight"); banner.emit(Tr.t("FIGHT!"), "")
+		"fight": print("sm: fight"); _snd("fight"); banner.emit(Tr.t("FIGHT!"), "")
 		"wave": banner.emit(Tr.t("WAVE %d") % int(d.n), Tr.t("Boss incoming!") if d.boss else ""); _snd("fight")
 		"wave_clear": banner.emit(Tr.t("WAVE CLEARED"), "+30 HP"); _snd("levelup")
 		"next_round": pass
