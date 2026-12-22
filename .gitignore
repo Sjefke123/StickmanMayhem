@@ -1,0 +1,10 @@
+.godot/
+*.keystore
+*.jks
+backend/data/
+node_modules/
+.env
+*.tmp
+.DS_Store
+/build/linux/
+/build/android/*.apks

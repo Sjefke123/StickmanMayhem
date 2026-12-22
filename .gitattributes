@@ -1,0 +1,7 @@
+* text=auto
+*.png binary
+*.woff2 binary
+*.wav binary
+*.ogg binary
+*.apk binary
+*.aab binary

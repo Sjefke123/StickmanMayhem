@@ -1,0 +1,332 @@
+class_name ArenaLayer
+extends Node2D
+## One drawn layer of an arena. depth 0-3 = parallax backdrop, 10 = platforms, 11 = moving parts and hazards.
+
+var arena: Arena
+var depth := 0
+const INK := Color("12131c")
+
+func _draw() -> void:
+	match depth:
+		0: _sky()
+		1, 2, 3: _backdrop()
+		10: _platforms()
+		11: _dynamic()
+
+func _sky() -> void:
+	var a := Color(arena.data.sky[0]); var b := Color(arena.data.sky[1])
+	var w := 4200.0
+	draw_polygon(PackedVector2Array([Vector2(-w, -2000), Vector2(w, -2000), Vector2(w, -700), Vector2(-w, -700)]), PackedColorArray([a, a, a, a]))
+	draw_polygon(PackedVector2Array([Vector2(-w, -700), Vector2(w, -700), Vector2(w, 420), Vector2(-w, 420)]), PackedColorArray([a, a, b, b]))
+	draw_polygon(PackedVector2Array([Vector2(-w, 420), Vector2(w, 420), Vector2(w, 2200), Vector2(-w, 2200)]), PackedColorArray([b, b, b.darkened(.5), b.darkened(.5)]))
+	var r := RandomNumberGenerator.new(); r.seed = 7
+	match arena.data.style:
+		"space", "haunted", "pirate", "frozen", "castle":
+			for i in 260:
+				var p := Vector2(r.randf_range(-1900, 1900), r.randf_range(-1100, 260 if arena.data.style == "space" else -140))
+				draw_circle(p, r.randf_range(.8, 2.6), Color(1, 1, 1, r.randf_range(.2, .9)))
+	match arena.data.style:
+		"space":
+			_glow(Vector2(560, -240), 420, Color("7a4dff"), .25)
+			draw_circle(Vector2(560, -240), 210, Color("d3683f"))
+			for i in 7: draw_line(Vector2(560 - sqrt(210.0 * 210.0 - pow(-150 + i * 48, 2)), -390 + i * 48), Vector2(560 + sqrt(210.0 * 210.0 - pow(-150 + i * 48, 2)), -390 + i * 48), Color("e98a5b" if i % 2 else "b04f35"), 20)
+			draw_arc(Vector2(620, -210), 214, .2, 1.9, 40, Color(0, 0, 0, .0), 2)
+			_ellipse(Vector2(560, -240), 370, 60, -.3, Color("ffdca0"), 9)
+		"haunted", "pirate", "castle":
+			_glow(Vector2(-420, -300), 330, Color("fff3c9"), .22)
+			draw_circle(Vector2(-420, -300), 92, Color("fff3d6"))
+			for q in [[-450, -320, 18], [-390, -270, 12], [-410, -340, 9], [-440, -262, 10]]: draw_circle(Vector2(q[0], q[1]), q[2], Color("e6d6ae"))
+		"desert", "islands", "jungle":
+			_glow(Vector2(430, -300), 420, Color("fff6cf"), .35)
+			draw_circle(Vector2(430, -300), 84, Color("fffbe6"))
+		"frozen":
+			for k in 3:
+				var top := PackedVector2Array(); var cols := PackedColorArray()
+				var c: Color = [Color("4dffb8"), Color("19e3ff"), Color("b05cff")][k]
+				for i in 41: top.append(Vector2(-1700 + i * 85, -640 + k * 70 + sin(i * .45 + k * 2) * 70)); cols.append(Color(c, 0.0))
+				for i in 41: top.append(Vector2(1700 - i * 85, -420 + k * 70 + sin((40 - i) * .45 + k * 2) * 70)); cols.append(Color(c, .28))
+				draw_polygon(top, cols)
+		"volcano":
+			_glow(Vector2(0, 260), 1100, Color("ff7a2e"), .5)
+
+func _glow(p: Vector2, r: float, c: Color, a: float) -> void:
+	var pts := PackedVector2Array([p]); var cols := PackedColorArray([Color(c, a)])
+	for i in 41:
+		pts.append(p + Vector2.from_angle(i * TAU / 40) * r); cols.append(Color(c, 0))
+	var idx := PackedInt32Array()
+	for i in 40: idx.append_array([0, i + 1, i + 2])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols)
+
+func _ellipse(c: Vector2, a: float, b: float, rot: float, col: Color, w: float) -> void:
+	var p := PackedVector2Array()
+	for i in 33: p.append(c + Vector2(cos(-.35 + i * (PI + .7) / 32) * a, sin(-.35 + i * (PI + .7) / 32) * b).rotated(rot))
+	draw_polyline(p, col, w, true)
+
+func _ridge(r: RandomNumberGenerator, y: float, amp: float, step: float, c: Color, smooth := false) -> void:
+	var p := PackedVector2Array([Vector2(-2600, 2000)])
+	var x := -2600.0
+	var ph := r.randf() * 9.0
+	while x < 2600:
+		var h := (sin(x * .0031 + ph) * .5 + sin(x * .0077 + ph * 2) * .3) * amp + (0.0 if smooth else r.randf_range(-amp, amp) * .45)
+		p.append(Vector2(x, y - h))
+		x += step
+	p.append(Vector2(2600, 2000))
+	draw_colored_polygon(p, c)
+
+func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([a, b, c]), col)
+
+func _backdrop() -> void:
+	var st: String = arena.data.style
+	var far := Color(arena.data.sky[1]); var near := Color(arena.data.sky[0])
+	var c := far.lerp(near, [0.0, .38, .62, .84][depth])
+	var r := RandomNumberGenerator.new(); r.seed = 40 + depth
+	var y: float = [0, 120, 230, 380][depth]
+	match st:
+		"volcano":
+			if depth == 1:
+				_tri(Vector2(-760, 700), Vector2(-160, -330), Vector2(520, 700), c)
+				_tri(Vector2(-240, -200), Vector2(-160, -330), Vector2(-74, -200), Color("ffb347"))
+				for i in 5: draw_line(Vector2(-190 + i * 22, -210), Vector2(-330 + i * 90, 200 + r.randf() * 200), Color("ff7a2e"), 7 - i % 3 * 2)
+				for i in 9: draw_circle(Vector2(-160 + r.randf_range(-120, 120), -420 - i * 40), 60 + i * 9, Color(.16, .07, .1, .35))
+			_ridge(r, y, 90, 90, c)
+		"jungle":
+			_ridge(r, y + 60, 60, 120, c, true)
+			for i in 16:
+				var x := -1700 + i * 220 + r.randf_range(-60, 60)
+				var h := r.randf_range(420, 640)
+				draw_line(Vector2(x, y + 500), Vector2(x + r.randf_range(-40, 40), y - h), c.darkened(.12), 26 + depth * 8)
+				for k in 6: draw_circle(Vector2(x + r.randf_range(-130, 130), y - h + r.randf_range(-70, 60)), r.randf_range(50, 105), c.lightened(.05 * (k % 3)))
+				if depth == 3 and i % 2 == 0: draw_arc(Vector2(x + 110, y - h + 60), 120, .2, PI - .2, 16, c.darkened(.2), 7, true)
+			if depth == 2:
+				for k in 5: draw_rect(Rect2(-190 + k * 38, 60 - k * 62, 380 - k * 76, 400), c.darkened(.1 + .03 * k))
+				draw_rect(Rect2(-24, -120, 48, 60), Color("ffc400", .35))
+		"pirate":
+			for i in 30:
+				var x := -2200 + i * 150.0
+				draw_circle(Vector2(x + depth * 40, y + 260 + depth * 22), 105, c)
+			draw_rect(Rect2(-2600, y + 230, 5200, 1500), c)
+			if depth == 1:
+				_tri(Vector2(560, 330), Vector2(760, 150), Vector2(1010, 330), c.darkened(.15))
+			if depth == 3:
+				for mx in [-300.0, 300.0]:
+					draw_line(Vector2(mx, 420), Vector2(mx, -820), Color("2b1c14"), 24)
+					draw_line(Vector2(mx - 230, -640), Vector2(mx + 230, -640), Color("2b1c14"), 12)
+					draw_colored_polygon(PackedVector2Array([Vector2(mx - 215, -632), Vector2(mx + 215, -632), Vector2(mx + 185, -300), Vector2(mx, -262), Vector2(mx - 185, -300)]), Color("cbb58f", .85))
+				draw_circle(Vector2(-300, -480), 42, Color("2b1c14")); draw_line(Vector2(-350, -410), Vector2(-250, -370), Color("2b1c14"), 12); draw_line(Vector2(-250, -410), Vector2(-350, -370), Color("2b1c14"), 12)
+				draw_circle(Vector2(-315, -485), 9, Color("cbb58f")); draw_circle(Vector2(-285, -485), 9, Color("cbb58f"))
+		"frozen":
+			for i in 9:
+				var x := -1900 + i * 460 + r.randf_range(-90, 90); var h := r.randf_range(330, 620) * (1.15 - depth * .2)
+				_tri(Vector2(x - 330, y + 400), Vector2(x, y - h), Vector2(x + 330, y + 400), c)
+				_tri(Vector2(x - 330 * .26, y - h + (h + 400) * .26), Vector2(x, y - h), Vector2(x + 330 * .26, y - h + (h + 400) * .26), Color(1, 1, 1, .75 - depth * .15))
+			_ridge(r, y + 110, 40, 150, c.lightened(.1), true)
+		"space":
+			for i in 6:
+				var x := -1500 + i * 600 + r.randf_range(-100, 100); var yy := r.randf_range(-600, 500)
+				if depth < 3: draw_circle(Vector2(x, yy), r.randf_range(16, 46) * depth, Color("2a2550").lightened(.05 * depth))
+			if depth == 3:
+				var m := Color("171a30")
+				for sx in [-1.0, 1.0]:
+					draw_rect(Rect2(sx * 900 - 60, -900, 120, 2000), m)
+					for k in 12: draw_rect(Rect2(sx * 900 - 22, -860 + k * 150, 44, 60), Color("19e3ff", .16 if k % 3 else .5))
+				draw_rect(Rect2(-1000, 470, 2000, 60), m); draw_line(Vector2(-1000, 500), Vector2(1000, 500), Color("19e3ff", .3), 4)
+		"castle":
+			for i in 8:
+				var x := -1700 + i * 450 + r.randf_range(-60, 60); var h := r.randf_range(300, 560); var w := 120.0 + depth * 20
+				draw_rect(Rect2(x, y - h, w, h + 700), c)
+				for k in 4: draw_rect(Rect2(x - 10 + k * (w + 20) / 4.0, y - h - 26, (w + 20) / 6.0, 30), c)
+				if i % 2 == 0: _tri(Vector2(x - 16, y - h - 24), Vector2(x + w * .5, y - h - 190), Vector2(x + w + 16, y - h - 24), Color("5b2440").lerp(c, .4))
+				for k in 3: draw_rect(Rect2(x + w * .4, y - h + 60 + k * 110, 16, 38), Color("ffc46b", .55))
+			draw_rect(Rect2(-2600, y + 20, 5200, 1300), c)
+			if depth == 3:
+				for i in 5:
+					var bx := -800 + i * 400.0
+					draw_colored_polygon(PackedVector2Array([Vector2(bx - 42, -330), Vector2(bx + 42, -330), Vector2(bx + 42, -60), Vector2(bx, -100), Vector2(bx - 42, -60)]), Color("8a1f3d") if i % 2 else Color("8a6a1f"))
+		"islands":
+			for i in 9:
+				var x := -1800 + i * 420 + r.randf_range(-120, 120); var yy := r.randf_range(-520, 520)
+				if depth == 2 and i % 2 == 0:
+					draw_colored_polygon(PackedVector2Array([Vector2(x - 130, yy), Vector2(x + 130, yy), Vector2(x + 60, yy + 80), Vector2(x, yy + 170), Vector2(x - 70, yy + 70)]), Color("8a7a78").lerp(far, .35))
+					draw_line(Vector2(x - 134, yy), Vector2(x + 134, yy), Color("8fdc77").lerp(far, .3), 20, true)
+				else:
+					for k in 5: draw_circle(Vector2(x + k * 55 - 110, yy + sin(k * 2.0) * 18), 48 + (k % 3) * 16, Color(1, 1, 1, .2 + depth * .12))
+		"lab":
+			draw_rect(Rect2(-2600, -1500, 5200, 3500), Color(c, .55))
+			for i in 12:
+				var x := -1650 + i * 300.0
+				if depth == 1: draw_rect(Rect2(x, -900, 220, 1800), c.lightened(.05))
+				elif depth == 2 and i % 2 == 0:
+					draw_rect(Rect2(x, -150, 130, 420), Color("0b2a2c")); draw_rect(Rect2(x + 10, -110, 110, 340), Color("4dffb8", .25))
+					draw_circle(Vector2(x + 65, 60 + sin(i) * 40), 34, Color("4dffb8", .35)); draw_rect(Rect2(x - 10, 230, 150, 50), Color("22363c")); draw_rect(Rect2(x - 10, -160, 150, 50), Color("22363c"))
+				elif depth == 3:
+					if i % 3 == 0: draw_line(Vector2(x, -1200), Vector2(x, 900), Color("142a2e"), 34); draw_line(Vector2(x - 6, -1200), Vector2(x - 6, 900), Color("2a5257"), 6)
+			if depth == 3: draw_line(Vector2(-2600, -420), Vector2(2600, -420), Color("142a2e"), 44)
+		"haunted":
+			if depth == 2:
+				draw_rect(Rect2(-330, -260, 660, 900), c); _tri(Vector2(-390, -250), Vector2(-120, -480), Vector2(150, -250), c); draw_rect(Rect2(150, -480, 170, 400), c); _tri(Vector2(130, -470), Vector2(235, -680), Vector2(340, -470), c)
+				for q in [[-250, -170], [-120, -170], [10, -170], [215, -390], [215, -200], [-250, 0], [10, 0]]: draw_rect(Rect2(q[0], q[1], 44, 70), Color("ffc46b", .6))
+			_ridge(r, y + 90, 50, 130, c, true)
+			for i in 9:
+				var x := -1700 + i * 420 + r.randf_range(-80, 80)
+				if depth == 1: continue
+				var tc := c.darkened(.25)
+				draw_line(Vector2(x, y + 200), Vector2(x + 20, y - 260), tc, 26)
+				for k in 5:
+					var s := 1.0 if k % 2 else -1.0
+					draw_line(Vector2(x + 12, y - 60 - k * 45), Vector2(x + s * (90 + k * 14), y - 150 - k * 60), tc, 11 - k)
+				if depth == 3: draw_circle(Vector2(x + 180, y + 20), 34, tc); draw_rect(Rect2(x + 146, y + 20, 68, 120), tc)
+		"desert":
+			if depth == 1:
+				for q in [[-520, 420], [120, 560], [620, 300]]:
+					_tri(Vector2(q[0] - q[1] * .8, 330), Vector2(q[0], 330 - q[1]), Vector2(q[0] + q[1] * .8, 330), c)
+					_tri(Vector2(q[0], 330 - q[1]), Vector2(q[0] + q[1] * .8, 330), Vector2(q[0] + q[1] * .16, 330), c.darkened(.16))
+			_ridge(r, y + 80, 70, 110, c, true)
+			if depth == 3:
+				for x in [-900.0, -640.0, 760.0, 1000.0]:
+					draw_line(Vector2(x, 420), Vector2(x, 60), c.darkened(.2), 34, true); draw_line(Vector2(x, 230), Vector2(x + 70, 230), c.darkened(.2), 22); draw_line(Vector2(x + 70, 236), Vector2(x + 70, 140), c.darkened(.2), 22, true)
+		_:
+			var g := Color("3b4780", .22 if depth == 1 else .1)
+			if depth == 1:
+				for i in 60: draw_line(Vector2(-2400 + i * 80, -1500), Vector2(-2400 + i * 80, 1500), g, 2); draw_line(Vector2(-2400, -1500 + i * 80), Vector2(2400, -1500 + i * 80), g, 2)
+
+func _slab(rc: Rect2, solid: bool, alpha := 1.0) -> void:
+	var body := Color(arena.data.body); var trim := Color(arena.data.trim)
+	body.a = alpha; trim.a = alpha
+	var st: String = arena.data.style
+	draw_rect(rc.grow(3), Color(INK, alpha))
+	draw_rect(rc, body)
+	var th := 12.0 if solid else 9.0
+	if solid:
+		var r := RandomNumberGenerator.new(); r.seed = int(rc.position.x * 3 + rc.position.y)
+		match st:
+			"castle", "haunted", "desert":
+				var yy := rc.position.y + 14; var row := 0
+				while yy < rc.end.y:
+					draw_line(Vector2(rc.position.x, yy), Vector2(rc.end.x, yy), body.darkened(.28), 3)
+					var x := rc.position.x + (45 if row % 2 else 0)
+					while x < rc.end.x: draw_line(Vector2(x, yy), Vector2(x, minf(yy + 40, rc.end.y)), body.darkened(.28), 3); x += 90
+					yy += 40; row += 1
+			"pirate":
+				var yy := rc.position.y + 28
+				while yy < rc.end.y: draw_line(Vector2(rc.position.x, yy), Vector2(rc.end.x, yy), body.darkened(.35), 3); yy += 24
+				var x := rc.position.x + 60
+				while x < rc.end.x: draw_circle(Vector2(x, rc.position.y + 19), 2.5, body.darkened(.5)); x += 120
+			"space", "lab", "training":
+				var x := rc.position.x + 20
+				while x < rc.end.x - 60: draw_rect(Rect2(x, rc.position.y + 22, 90, minf(44, rc.size.y - 30)), body.darkened(.2)); draw_rect(Rect2(x + 8, rc.position.y + 30, 12, 5), Color(trim, .7)); x += 110
+			_:
+				for i in int(rc.size.x * minf(rc.size.y, 300) / 5200.0):
+					var p := Vector2(r.randf_range(rc.position.x + 20, rc.end.x - 20), r.randf_range(rc.position.y + 30, minf(rc.end.y - 8, rc.position.y + 330)))
+					draw_circle(p, r.randf_range(5, 17), body.lightened(.08) if i % 2 else body.darkened(.18))
+	draw_rect(Rect2(rc.position, Vector2(rc.size.x, th)), trim)
+	draw_rect(Rect2(rc.position, Vector2(rc.size.x, 3)), trim.lightened(.35))
+	if st in ["jungle", "islands", "frozen", "volcano", "desert"]:
+		var x := rc.position.x + 8; var k := 0
+		while x < rc.end.x - 10:
+			var d := 7.0 + absf(sin(x * 1.7)) * 13.0
+			_tri(Vector2(x - 8, rc.position.y + th - 1), Vector2(x + 10, rc.position.y + th - 1), Vector2(x + 1, rc.position.y + th + d * (.6 if not solid else 1.0)), trim)
+			if st in ["jungle", "islands"] and k % 3 == 0: draw_line(Vector2(x, rc.position.y), Vector2(x + 4, rc.position.y - 11), trim.darkened(.12), 3)
+			x += 19; k += 1
+
+func _platforms() -> void:
+	for s in arena.data.solids: _slab(Rect2(s[0], s[1], s[2], s[3]), s[4] == "solid")
+	for h in arena.data.hazards:
+		match h.t:
+			"quicksand":
+				draw_rect(Rect2(h.x, h.y - 1, h.w, 60), Color("8a5a2b"))
+				for i in 5: draw_arc(Vector2(h.x + h.w * .5, h.y + 14), 20 + i * 24, .1, PI - .1, 16, Color("c79352"), 3)
+
+func _dynamic() -> void:
+	var t := arena.time
+	for m in arena.movers:
+		_slab(Rect2(m.body.position, m.size), false)
+		draw_circle(m.body.position + Vector2(m.size.x * .5, m.size.y), 7, Color(arena.data.trim))
+	for v in arena.vanishers:
+		var r: Rect2 = v.rect
+		if v.active:
+			var shake := Vector2(sin(t * 60) * 3, 0) if v.left < 1.2 else Vector2.ZERO
+			_slab(Rect2(r.position + shake, r.size), false, 1.0 if v.left > .5 else .5)
+		else:
+			draw_rect(r, Color(1, 1, 1, .13), false, 2)
+	for h in arena.data.hazards:
+		match h.t:
+			"lava":
+				var y := arena.lava_y(h)
+				var p := PackedVector2Array(); var cols := PackedColorArray()
+				for i in 57: p.append(Vector2(h.x + i * h.w / 56.0, y + sin(i * .9 + t * 2.2) * 7)); cols.append(Color("ffcf4a"))
+				p.append(Vector2(h.x + h.w, y + 60)); cols.append(Color("ff5a1f")); p.append(Vector2(h.x, y + 60)); cols.append(Color("ff5a1f"))
+				draw_polygon(p, cols)
+				draw_rect(Rect2(h.x, y + 58, h.w, 900), Color("e0400f"))
+				for i in 12:
+					var f := fposmod(t * .5 + i * .37, 1.0)
+					draw_circle(Vector2(-700 + i * 127, y + 14 - f * 26), 9 * (1 - f), Color("fff0a0"))
+			"geyser":
+				var ph := arena._pulse(h)
+				draw_colored_polygon(PackedVector2Array([Vector2(h.x - 40, h.y), Vector2(h.x - 22, h.y - 16), Vector2(h.x + 22, h.y - 16), Vector2(h.x + 40, h.y)]), Color("5a2a22"))
+				if ph < h.on:
+					for i in 16: draw_circle(Vector2(h.x + sin(i * 2.3 + t * 25) * 22, h.y - 16 - i * 25), 30 - i * .9, Color("ffb347" if i % 2 else "ff5a1f", .8))
+				elif ph > .88:
+					for i in 5: draw_circle(Vector2(h.x + sin(t * 30 + i * 3) * 18, h.y - 20 - i * 9), 6, Color("ffb347"))
+			"spikes":
+				var n := int(h.w / 20)
+				for i in n: _tri(Vector2(h.x + i * 20, h.y + 2), Vector2(h.x + i * 20 + 10, h.y - 26), Vector2(h.x + i * 20 + 20, h.y + 2), INK); _tri(Vector2(h.x + i * 20 + 3, h.y + 1), Vector2(h.x + i * 20 + 10, h.y - 20), Vector2(h.x + i * 20 + 17, h.y + 1), Color("d7e0ea"))
+			"bounce":
+				var c := Vector2(h.x + h.w * .5, h.y)
+				draw_rect(Rect2(c.x - 9, c.y - 12, 18, 14), Color("f4e6c8"))
+				var pts := PackedVector2Array()
+				for i in 17: pts.append(c + Vector2(cos(PI + i * PI / 16) * h.w * .52, -10 + sin(PI + i * PI / 16) * (20 + sin(t * 4) * 2)))
+				draw_colored_polygon(pts, Color("ff4f79"))
+				for q in [-.28, 0.0, .28]: draw_circle(c + Vector2(q * h.w, -19 + absf(q) * 14), 4.5, Color("ffe7ee"))
+			"pendulum":
+				var o := Vector2(h.x, h.y); var tip := arena.pend_tip(h); var d := (tip - o).normalized(); var n := d.orthogonal()
+				draw_line(o, tip, INK, 10); draw_line(o, tip, Color("8d93a6") if h.look == "axe" else Color("5f8a3a"), 5)
+				if h.look == "axe":
+					var pts := PackedVector2Array([tip - d * 26 - n * 12, tip - d * 34 - n * 60, tip + d * 14 - n * 74, tip + d * 34, tip + d * 14 + n * 74, tip - d * 34 + n * 60, tip - d * 26 + n * 12])
+					draw_colored_polygon(pts, Color("c8ced6")); pts.append(pts[0]); draw_polyline(pts, INK, 4)
+				else:
+					draw_line(tip - n * 74, tip + n * 74, INK, 58); draw_line(tip - n * 71, tip + n * 71, Color("7a4a28"), 50); draw_circle(tip + n * 71, 25, Color("d8a05f")); draw_circle(tip + n * 71, 14, Color("a8703a"))
+			"laser":
+				var ph := arena._pulse(h); var a := Vector2(h.x1, h.y1); var b := Vector2(h.x2, h.y2)
+				if ph > 1 - h.on:
+					draw_line(a, b, Color("ff2e63", .35), 34 + sin(t * 50) * 6); draw_line(a, b, Color("ff2e63"), 15); draw_line(a, b, Color.WHITE, 6)
+				elif ph > 1 - h.on - .14: draw_dashed_line(a, b, Color("ff2e63", .5 + .4 * sin(t * 30)), 3, 18)
+			"electric":
+				var ph := arena._pulse(h)
+				draw_rect(Rect2(h.x, h.y - 1, h.w, 8), Color("ffe95c") if ph > 1 - h.on - .12 and int(t * 10) % 2 == 0 else Color("39505a"))
+				if ph > 1 - h.on:
+					for k in 4: WeaponDB._zig(self, Vector2(h.x, h.y - 6 - k * 9), Vector2(h.x + h.w, h.y - 6 - k * 9), t + k * .3, Color("fff6a0" if k % 2 else "7db4ff"), 3)
+			"conveyor":
+				var x := fposmod(t * h.speed, 50.0)
+				while x < h.w - 14:
+					var s := signf(h.speed); var q := Vector2(h.x + x, h.y + 6)
+					draw_polyline(PackedVector2Array([q + Vector2(-5 * s, -5), q + Vector2(3 * s, 0), q + Vector2(-5 * s, 5)]), INK, 4); x += 50
+			"saw":
+				var c := arena.saw_pos(h); var pts := PackedVector2Array()
+				draw_line(Vector2(h.x - h.dx, h.y - h.dy), Vector2(h.x + h.dx, h.y + h.dy), Color(0, 0, 0, .45), 6)
+				for i in 24: pts.append(c + Vector2.from_angle(t * 14 + i * TAU / 24) * (h.r + (7 if i % 2 else -4)))
+				draw_colored_polygon(pts, Color("c8ced6")); draw_circle(c, h.r * .45, Color("6b7385")); draw_circle(c, 6, INK)
+			"ghost":
+				var c := arena.ghost_pos(h); var pts := PackedVector2Array()
+				for i in 13: pts.append(c + Vector2.from_angle(PI + i * PI / 12) * 32)
+				for i in 7: pts.append(c + Vector2(32 - i * 64 / 6.0, 36 + (9 if i % 2 else -3) + sin(t * 8 + i) * 3))
+				draw_circle(c, 56, Color("b9a7ff", .12)); draw_colored_polygon(pts, Color("e9e2ff", .82))
+				draw_circle(c + Vector2(-11, -4), 6, INK); draw_circle(c + Vector2(11, -4), 6, INK); draw_circle(c + Vector2(0, 12), 7, INK)
+			"falling":
+				var s := arena.falling_state(h); var p: Vector2 = s[0]
+				if not s[2]: draw_colored_polygon(PackedVector2Array([Vector2(p.x - 16, -250), Vector2(p.x + 16, -250), Vector2(p.x, -222)]), Color("ff2e63", .4 + .5 * absf(sin(t * 12)))); draw_rect(Rect2(p.x - 26, h.floor - 4, 52, 4), Color("ff2e63", .7))
+				elif p.y < h.floor + 30:
+					if h.look == "icicle":
+						_tri(p + Vector2(-19, -44), p + Vector2(19, -44), p + Vector2(0, 32), INK); _tri(p + Vector2(-15, -41), p + Vector2(15, -41), p + Vector2(0, 24), Color("d9f6ff"))
+					else: draw_circle(p, 28, INK); draw_circle(p, 24, Color("9a6a3a")); draw_circle(p + Vector2(-7, -7), 7, Color("b98550"))
+			"cannon":
+				var s := arena.cannon_state(h); var p: Vector2 = s[0]
+				if not s[2]:
+					var q := Vector2(-690 * s[3], p.y); draw_colored_polygon(PackedVector2Array([q, q + Vector2(-26 * s[3], -16), q + Vector2(-26 * s[3], 16)]), Color("ff2e63", .4 + .5 * absf(sin(t * 14))))
+				else: draw_circle(p, 22, INK); draw_circle(p, 18, Color("3a3f4b")); draw_circle(p + Vector2(-6, -6), 5, Color(1, 1, 1, .4))
+			"wind":
+				var f := arena.side_force()
+				if absf(f) > 40:
+					for i in 26:
+						var x := fposmod(i * 173.0 + t * f * 3.0, 2400.0) - 1200.0; var y := -520 + (i * 97) % 860
+						draw_line(Vector2(x, y), Vector2(x + 90 * signf(f), y + sin(i) * 6), Color(1, 1, 1, absf(f) / h.force * .5) if arena.data.style != "desert" else Color("fff0c0", absf(f) / h.force * .7), 3)
