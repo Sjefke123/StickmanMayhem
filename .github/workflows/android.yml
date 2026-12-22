@@ -14,8 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: debug-android14, api: 34, apk: StickmanMayhem-debug.apk, gpu: swangle_indirect }
-          - { name: release-android11, api: 30, apk: StickmanMayhem.apk, gpu: swangle_indirect }
+          - { name: debug-android14, api: 34, apk: build/android/StickmanMayhem-debug.apk }
+          # The emulator is x86_64: the APK Google Play would make from the AAB runs natively on it.
+          - { name: bundle-android11, api: 30, apk: from-aab.apk }
+          # The download APK is arm64 only and runs through the emulator's ARM translator.
+          - { name: release-arm64-android14, api: 34, apk: build/android/StickmanMayhem.apk }
     steps:
       - uses: actions/checkout@v4
       - name: Allow hardware acceleration
@@ -23,6 +26,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           pip install --user pillow
+      - name: APK from the app bundle
+        if: matrix.apk == 'from-aab.apk'
+        run: |
+          curl -fsSLo bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bt.jar build-apks --mode=universal --bundle=build/android/StickmanMayhem.aab --output=u.apks
+          unzip -p u.apks universal.apk > from-aab.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -30,9 +39,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           ram-size: 4096M
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: tests/android_test.sh build/android/${{ matrix.apk }} out
+          script: tests/android_test.sh ${{ matrix.apk }} out
       - name: Result
         if: always()
         run: cat out/result.txt; grep -E "godot|sm:" out/logcat.txt | tail -60

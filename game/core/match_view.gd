@@ -57,8 +57,8 @@ func _camera(dt: float) -> void:
 		lo = lo.min(p); hi = hi.max(p); n += 1
 	if n == 0: lo = Vector2(-200, 0); hi = Vector2(200, 200)
 	var vs := get_viewport_rect().size
-	var want := (hi - lo) + Vector2(560, 430)
-	var z := clampf(minf(vs.x / want.x, vs.y / want.y), 0.62, 1.45)
+	var want := (hi - lo) + Vector2(470, 350)
+	var z := clampf(minf(vs.x / want.x, vs.y / want.y), 0.62, 1.6)
 	if demo: z *= 0.92
 	var c := (lo + hi) * 0.5 + Vector2(0, -34)
 	c.y = minf(c.y, 330.0 - vs.y * 0.5 / z + 190.0)
@@ -102,17 +102,7 @@ func _draw_props(c: Painter) -> void:
 	for p in m.props:
 		if p.hp <= 0 or p.body == null: continue
 		c.draw_set_transform(p.body.position, p.body.rotation)
-		var s: Vector2 = p.size; var r := Rect2(-s * .5, s); var k := Color("12131c")
-		match p.kind:
-			"crate":
-				c.draw_rect(r.grow(2.5), k); c.draw_rect(r, Color("b87a3c")); c.draw_rect(r.grow(-7), Color("8f5a2a")); c.draw_line(r.position + Vector2(5, 5), r.end - Vector2(5, 5), Color("b87a3c"), 7); c.draw_rect(r, Color("d9a05f"), false, 3)
-			"barrel":
-				c.draw_rect(r.grow(2.5), k); c.draw_rect(r, Color("e0322b")); c.draw_rect(Rect2(-s.x * .5, -s.y * .32, s.x, 5), Color("7d1512")); c.draw_rect(Rect2(-s.x * .5, s.y * .24, s.x, 5), Color("7d1512"))
-				c.draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(9, 6), Vector2(-9, 6)]), Color("ffc400")); c.draw_line(Vector2(0, -4), Vector2(0, 2), k, 2.5)
-			"iceblock": c.draw_rect(r.grow(2.5), Color("4b8fb5")); c.draw_rect(r, Color("a9e4f7")); c.draw_line(Vector2(-20, -10), Vector2(-4, -24), Color.WHITE, 5); c.draw_line(Vector2(-18, 6), Vector2(8, -20), Color.WHITE, 3)
-			"pillar":
-				c.draw_rect(r.grow(2.5), k); c.draw_rect(r, Color("c9b48a")); for i in 3: c.draw_line(Vector2(-12 + i * 12, -s.y * .4), Vector2(-12 + i * 12, s.y * .4), Color("9d8960"), 4)
-				c.draw_rect(Rect2(-s.x * .5, -s.y * .5, s.x, 12), Color("e2d2a8")); c.draw_rect(Rect2(-s.x * .5, s.y * .5 - 12, s.x, 12), Color("e2d2a8"))
+		ItemArt.draw(c, p.kind)
 	c.draw_set_transform(Vector2.ZERO)
 	for d in m.drops:
 		if d.t < 3.0 and fmod(d.t, .3) < .12: continue

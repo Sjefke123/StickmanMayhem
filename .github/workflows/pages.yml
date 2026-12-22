@@ -1,0 +1,29 @@
+name: Publish website
+# Publishes the website, the browser game and the downloads on GitHub Pages.
+# Turn it on once: repository Settings > Pages > Source: GitHub Actions. A private repository needs a paid GitHub plan for this.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: p
+        uses: actions/configure-pages@v5
+      - name: Build
+        env: { SITE_URL: '${{ steps.p.outputs.base_url }}' }
+        run: tools/package_site.sh _site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4

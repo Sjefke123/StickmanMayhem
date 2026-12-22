@@ -31,9 +31,9 @@ func _go() -> void:
 	var p := Preview.new(); p.animate = false; vp.add_child(p)
 	var data := {"weapons": [], "arenas": [], "bosses": [], "cosmetics": {}, "achievements": Save.ACHIEVEMENTS.size(), "missions": Save.MISSIONS.size()}
 	for w in WeaponDB.ALL:
-		vp.size = Vector2i(400, 260); p.size = vp.size; p.only_weapon = true; p.weapon = w; p.t = .6; p.queue_redraw(); await _sub(vp, "w_" + w)
+		vp.size = Vector2i(1200, 780); p.size = Vector2(400, 260); p.scale = Vector2(3, 3); p.only_weapon = true; p.weapon = w; p.t = .6; p.queue_redraw(); await _sub(vp, "w_" + w)
 		var q: Dictionary = WeaponDB.ALL[w]; data.weapons.append({"id": w, "name": q.name, "cat": q.cat, "dmg": q.dmg, "heavy": q.heavy, "cd": q.cd, "reach": q.reach, "fx": q.fx, "level": q.unlock[0], "coins": q.unlock[1]})
-	p.only_weapon = false
+	p.only_weapon = false; p.scale = Vector2.ONE
 	var looks := [["brawler", {"color": 0, "hat": "headband"}, "sword", "flex"], ["raider", {"color": 1, "hat": "viking", "acc": "cape"}, "axe", "idle"], ["wizard", {"color": 5, "hat": "wizard", "acc": "scarf"}, "blackhole", "idle"], ["pirate", {"color": 6, "hat": "pirate", "skin": "stripes"}, "katana", "idle"], ["king", {"color": 2, "hat": "crown", "acc": "cape"}, "hammer", "cheer"], ["robot", {"color": 3, "skin": "robot", "eyes": "visor", "hat": "none", "acc": "backpack"}, "blaster", "idle"], ["bones", {"color": 6, "skin": "skeleton", "hat": "none"}, "scythe", "idle"], ["dancer", {"color": 7, "hat": "cap", "eyes": "wide"}, "fists", "dance"]]
 	for l in looks: await _char(vp, p, "c_" + l[0], l[1], l[2] if WeaponDB.ALL.has(l[2]) else "sword", l[3])
 	for b in BossBrain.BOSSES: var q: Dictionary = BossBrain.BOSSES[b]; await _char(vp, p, "b_" + b, q.cos, q.weapon, "idle"); data.bosses.append({"id": b, "name": q.name, "title": q.title, "arena": q.arena, "hp": q.hp, "weapon": WeaponDB.get_w(q.weapon).name})
@@ -43,6 +43,6 @@ func _go() -> void:
 	data.cosmetics.color = CosmeticDB.COLORS.size(); data.cosmetics.style = CosmeticDB.STYLES.size()
 	var f := FileAccess.open("user://media/game.json", FileAccess.WRITE); f.store_string(JSON.stringify(data, " ")); f.close(); print("media done"); get_tree().quit()
 func _char(vp: SubViewport, p: Preview, n: String, cos: Dictionary, w: String, pose: String) -> void:
-	vp.size = Vector2i(560, 640); p.size = vp.size; p.scale_f = 3.6; p.cos = CosmeticDB.sanitize(cos); p.weapon = w; p.pose_name = pose; p.t = .35; p.queue_redraw(); await _sub(vp, n)
+	vp.size = Vector2i(900, 860); p.size = vp.size; p.scale_f = 3.6; p.cos = CosmeticDB.sanitize(cos); p.weapon = w; p.pose_name = pose; p.t = .35; p.queue_redraw(); await _sub(vp, n)
 func _sub(vp: SubViewport, n: String) -> void:
 	await get_tree().process_frame; await RenderingServer.frame_post_draw; await _png(n, vp.get_texture().get_image())

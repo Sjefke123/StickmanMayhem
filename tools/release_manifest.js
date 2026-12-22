@@ -1,0 +1,8 @@
+// Fills website/data/releases.json with the real size and SHA-256 of the built files. Run after tools/build.sh.
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
+const R = path.resolve(import.meta.dirname, '..'), app = fs.readFileSync(R + '/game/autoload/app.gd', 'utf8'), version = /VERSION := "([\d.]+)"/.exec(app)[1], code = +/VERSION_CODE := (\d+)/.exec(app)[1], out = R + '/website/data/releases.json';
+const old = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out)).releases.filter(r => r.version_code !== code) : [], changelog = JSON.parse(fs.readFileSync(R + '/website/data/news.json')).news.find(n => n.slug === 'version-' + version.replaceAll('.', '-'))?.body;
+if (!changelog) throw Error(`Write patch notes first: website/data/news.json needs the slug version-${version.replaceAll('.', '-')}`);
+const F = { android: ['build/android/StickmanMayhem.apk', '.apk', 'Android 7.0+'], windows: ['build/windows/StickmanMayhem-windows.zip', '.zip', 'Windows 10+'], linux: ['build/linux/StickmanMayhem-linux.zip', '.zip', 'Linux x86_64'] };
+const now = Object.entries(F).map(([platform, [p, ext, min_os]]) => { const b = fs.readFileSync(path.join(R, p)); return { platform, version, version_code: code, min_os, path: p, url: `downloads/StickmanMayhem-${platform}${ext}`, size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex'), date: new Date().toISOString().slice(0, 10), changelog }; });
+fs.writeFileSync(out, JSON.stringify({ releases: [...now, ...old] }, null, 1) + '\n'); for (const r of now) console.log(r.platform, r.version, r.size, r.sha256.slice(0, 16));

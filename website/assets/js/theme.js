@@ -1,0 +1,3 @@
+try { const t = localStorage.getItem('sm-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.dataset.theme = t; } catch { document.documentElement.dataset.theme = 'dark'; }
+// A form sent before its script is ready would put its fields in the address bar. Hold it and send it again when the script is there.
+addEventListener('submit', e => { const f = e.target, b = e.submitter; if (f.onsubmit) return; e.preventDefault(); e.stopPropagation(); if ((f._tries = (f._tries || 0) + 1) < 50) setTimeout(() => f.requestSubmit(b && !b.disabled ? b : undefined), 100); }, true);

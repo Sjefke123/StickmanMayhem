@@ -3,19 +3,21 @@ extends Node
 
 signal auth_changed
 var base := ""
-var website := ""
+var website := ""      # official site; also used for update notices when there is no backend
+var built_in := ""
 var _save_timer: Timer
 var _saving := false
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	var j = JSON.parse_string(FileAccess.get_file_as_string("res://server_config.json"))
-	if j is Dictionary: base = str(j.get("api_base", "")); website = str(j.get("website", ""))
+	if j is Dictionary: built_in = str(j.get("api_base", "")); website = str(j.get("website", ""))
 	refresh_base()
 	_save_timer = Timer.new(); _save_timer.one_shot = true; _save_timer.wait_time = 2.0
 	_save_timer.timeout.connect(_push_now); add_child(_save_timer)
 
 func refresh_base() -> void:
+	base = built_in
 	if str(Save.d.settings.server) != "": base = str(Save.d.settings.server)
 	elif base == "" and OS.has_feature("web"):
 		var c = JavaScriptBridge.eval("(window.SM_API||'')", true)
@@ -66,9 +68,21 @@ func _push_now() -> void:
 
 ## Newer release than this build, or {}.
 func check_update() -> Dictionary:
-	var r := await call_api("GET", "/release/latest?platform=android")
+	if OS.has_feature("web"): return {}
+	var plat := "windows" if OS.has_feature("windows") else ("linux" if OS.has_feature("linux") else "android")
+	if not configured():
+		if website == "": return {}
+		var h := HTTPRequest.new(); h.timeout = 8; add_child(h); var got: Array = [0, 0, [], PackedByteArray()]
+		if h.request(website + "/data/releases.json") == OK: got = await h.request_completed
+		h.queue_free()
+		var j = JSON.parse_string(got[3].get_string_from_utf8()) if got[1] == 200 else null
+		if j is Dictionary and j.get("releases") is Array:
+			for q in j.releases:
+				if q is Dictionary and q.get("platform") == plat and int(q.get("version_code", 0)) > App.VERSION_CODE: return q
+		return {}
+	var r := await call_api("GET", "/release/latest?platform=" + plat)
 	if r.ok and r.data.get("release") is Dictionary and int(r.data.release.version_code) > App.VERSION_CODE: return r.data.release
 	return {}
 
 func download_page() -> String:
-	return (website if website != "" else base) + "/download.html"
+	return (base if configured() else website) + "/download.html"

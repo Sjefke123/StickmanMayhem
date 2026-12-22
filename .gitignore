@@ -9,3 +9,4 @@ node_modules/
 /build/linux/*.x86_64
 /build/android/*.apks
 /build/windows/*.exe
+_site/

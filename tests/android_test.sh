@@ -15,13 +15,15 @@ a,b=[open(f,'rb').read() for f in sys.argv[1:]]; sys.exit(0 if hashlib.md5(a).di
 PY
 }
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
-adb shell wm size 720x1600; adb shell wm density 280; adb logcat -c
+adb shell wm size 720x1600; adb shell wm density 280; sleep 10; adb shell input keyevent KEYCODE_HOME; sleep 5; adb logcat -c
 echo "device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')" | tee -a "$R"
 adb install -r "$APK" 2>&1 | tail -1 | grep -q Success; ok $? "install"
 adb shell am start -W -n $P/com.godot.game.GodotApp | grep -E 'TotalTime|Status' | tee -a "$R"
-for i in $(seq 40); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done
+for i in $(seq 90); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done
 adb logcat -d | grep -q "sm: menu ready"; ok $? "launch reaches the menu"
-for i in 1 2 3 4 5 6; do sleep 4; shot 1-first-start; size 1-first-start; [ "$W" -gt "$H" ] && break; done; [ "$W" -gt "$H" ]; ok $? "landscape ${W}x${H}"
+front() { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$P"; }
+for i in 1 2 3; do sleep 4; front && break; echo "note: another window was in front, starting again" | tee -a "$R"; adb shell am start -n $P/com.godot.game.GodotApp >/dev/null; done
+for i in 1 2 3 4 5 6; do sleep 3; shot 1-first-start; size 1-first-start; [ "$W" -gt "$H" ] && break; done; [ "$W" -gt "$H" ]; ok $? "landscape ${W}x${H}"
 t 1000 726 3; shot 2-menu; differ 1-first-start 2-menu; ok $? "touch closes the tutorial"
 t 250 335 3; shot 3-modes; differ 2-menu 3-modes; ok $? "menu opens the mode list"
 t 340 260 3; shot 4-setup; t 1010 834 7; shot 5-battle; adb logcat -d | grep -q "sm: battle"; ok $? "battle starts from the setup screen"
@@ -33,12 +35,12 @@ adb shell am start -n $P/com.godot.game.GodotApp >/dev/null; sleep 5; shot 8-res
 adb logcat -d | grep -q "sm: paused"; ok $? "battle pauses in the background"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 3; sleep 3; shot 9-rotated; size 9-rotated; [ "$W" -gt "$H" ]; ok $? "stays landscape after rotating 180 degrees"; adb shell settings put system user_rotation 1
 adb shell input keyevent KEYCODE_BACK; sleep 1; alive; ok $? "back button does not kill the game"
-adb shell am force-stop $P; sleep 1; adb logcat -c; adb shell am start -W -n $P/com.godot.game.GodotApp >/dev/null
-for i in $(seq 40); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done; sleep 3; shot 10-restarted
+adb logcat -d > "$OUT/logcat1.txt"; adb shell am force-stop $P; sleep 1; adb logcat -c; adb shell am start -W -n $P/com.godot.game.GodotApp >/dev/null
+for i in $(seq 90); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done; sleep 3; shot 10-restarted
 adb logcat -d | grep -q "sm: save loaded runs=[2-9]"; ok $? "progress is still there after a restart"
 for s in 1080x2400 1440x3120 1200x1920; do adb shell wm size $s; sleep 5; shot "size-$s"; alive; ok $? "screen size $s"; done; adb shell wm size reset
 adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:" | head -1 | tee -a "$R"
-adb logcat -d > "$OUT/logcat.txt"; ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" "$OUT/logcat.txt"; ok $? "no crashes or script errors in the log"
+adb logcat -d > "$OUT/logcat.txt"; ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" "$OUT/logcat.txt" "$OUT/logcat1.txt"; ok $? "no crashes or script errors in the log"
 for f in "$OUT"/*.png; do python3 -c "
 import sys
 try:

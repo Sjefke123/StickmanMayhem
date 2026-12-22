@@ -135,7 +135,7 @@ export function createServer(opt = {}) {
   async function internal(q, p) {
     if (!safeEq(q.headers['x-internal-key'], key)) throw new Err(403, 'Forbidden'); const b = await body(q, 256e3);
     if (p === '/internal/verify') { const u = userByToken(db, b.token); return { username: u?.username || '' }; }
-    if (p === '/internal/presence') { live = { at: now(), online: b.online | 0, battles: b.battles | 0, queued: b.queued | 0, fps: b.fps | 0 }; presence.clear(); for (const k in b.users) presence.set(k.toLowerCase(), b.users[k]); return { ok: true }; }
+    if (p === '/internal/presence') { live = { at: now(), online: b.online | 0, battles: b.battles | 0, queued: b.queued | 0, fps: b.fps | 0 }; presence.clear(); for (const k in b.users) presence.set(k.toLowerCase(), b.users[k]); return { ok: true, maintenance: cfg().maintenance === '1' }; }
     if (p === '/internal/result') { for (const r of (b.players || []).slice(0, 4)) { const u = db.get('SELECT id FROM users WHERE username=?', String(r.username)); if (u) db.run('INSERT INTO online VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET wins=wins+excluded.wins,losses=losses+excluded.losses,kos=kos+excluded.kos,damage=damage+excluded.damage', u.id, r.won ? 1 : 0, r.won ? 0 : 1, r.kos | 0, Math.round(r.damage) | 0); } return { ok: true }; }
     throw new Err(404, 'Not found');
   }
@@ -175,6 +175,8 @@ export function createServer(opt = {}) {
       if (q.method !== 'GET' && q.method !== 'HEAD') throw new Err(405, 'Method not allowed.');
       let m = /^\/downloads\/(\d+)\//.exec(p);
       if (m) { const r = db.get('SELECT * FROM releases WHERE id=? AND published=1', +m[1]); if (r?.file && fs.existsSync(relPath(r))) { if (q.method === 'GET' && !(q.headers.range && !q.headers.range.startsWith('bytes=0-'))) db.run('UPDATE releases SET downloads=downloads+1 WHERE id=?', r.id); if (sendFile(q, s, relPath(r), { 'Content-Disposition': `attachment; filename="${fileName(r)}"` })) return; } }
+      m = /^\/downloads\/StickmanMayhem-(android|windows|linux)\.(?:apk|zip)$/.exec(p); // fixed links used by the static pages
+      if (m) { const r = db.get('SELECT * FROM releases WHERE platform=? AND published=1 ORDER BY version_code DESC LIMIT 1', m[1]); if (r) { s.writeHead(302, { Location: rel(r).url, 'Cache-Control': 'no-store' }); return s.end(); } }
       if (p.startsWith('/media-files/')) { const f = inside(path.join(dataDir, 'media'), p.slice(13)); if (f && sendFile(q, s, f)) return; }
       if (play) { const f = inside(web, p.slice(6) || 'index.html'); if (f && sendFile(q, s, f)) return; }
       const f = inside(site, p.endsWith('/') ? p + 'index.html' : p);

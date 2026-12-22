@@ -21,10 +21,10 @@ func _draw() -> void:
 		if weapon == "fists": draw_circle(size * .5, 15, Color("14151d")); draw_circle(size * .5, 12, Color("f4f6fb")); return
 		var s := minf(1.5, (minf(size.x, size.y * 1.8) - 26) / maxf(l + 20, 46)); draw_set_transform(Vector2(size.x * .5 - l * s * .45, size.y * .5 + 8), -.35); WeaponDB.draw(self, weapon, t, s); draw_set_transform(Vector2.ZERO); return
 	var o := Vector2(size.x * .5, size.y * .5 + 22 * scale_f); var q := t * 9
-	var a := [.04, .55 + sin(t * 3) * .06, 1.6, .35, 1.35, .2, .02, -.16, -.3]; var wa := .95
+	var a := [.04, .55 + sin(t * 3) * .06, 1.6, .35, 1.35, .5, .02, -.34, -.62]; var wa := .95
 	match pose_name:
 		"cheer": a = [0, 2.8 + sin(q) * .3, 3.0, 2.8 - sin(q) * .3, 3.0, .2, 0, -.2, -.2]; wa = 1.5
-		"flex": a = [0, 1.55, 3.0 + sin(q) * .12, -1.55, -3.0, .3, 0, -.3, 0]; wa = 1.5
+		"flex": a = [0, 1.55, 3.0 + sin(q) * .12, -1.55, -3.0, .42, -.05, -.42, -.2]; wa = 1.5
 		"dance": a = [sin(q) * .25, 1.6 + sin(q) * .9, 2.5 + sin(q) * .9, 1.6 - sin(q) * .9, 2.5 - sin(q) * .9, .4 * sin(q), .3 * sin(q), -.4 * sin(q), -.3 * sin(q)]
 		"spin": a = [t * -7, 2.9, 3.0, 2.9, 3.0, .6, -.6, .3, -.9]
 		"bow": a = [.55 + .5 * sin(t * 3), 1.2, 1.9, -.6, -.7, .1, 0, -.1, -.1]

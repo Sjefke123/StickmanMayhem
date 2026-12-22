@@ -1,0 +1,6 @@
+.git
+**/.env
+backend/data
+game/.godot
+build/android/*debug*
+build/android/*.aab

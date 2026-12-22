@@ -85,9 +85,13 @@ func _backdrop() -> void:
 	match st:
 		"volcano":
 			if depth == 1:
-				_tri(Vector2(-760, 700), Vector2(-160, -330), Vector2(520, 700), c)
-				_tri(Vector2(-240, -200), Vector2(-160, -330), Vector2(-74, -200), Color("ffb347"))
-				for i in 5: draw_line(Vector2(-190 + i * 22, -210), Vector2(-330 + i * 90, 200 + r.randf() * 200), Color("ff7a2e"), 7 - i % 3 * 2)
+				var hot := Color("ffb347"); var lava := Color("ff7a2e")
+				draw_colored_polygon(PackedVector2Array([Vector2(-820, 700), Vector2(-560, 330), Vector2(-420, 60), Vector2(-318, -190), Vector2(-268, -172), Vector2(-214, -186), Vector2(-150, -164), Vector2(-92, -188), Vector2(-46, -170), Vector2(4, -192), Vector2(108, 70), Vector2(260, 350), Vector2(540, 700)]), c)
+				draw_colored_polygon(PackedVector2Array([Vector2(4, -192), Vector2(108, 70), Vector2(260, 350), Vector2(540, 700), Vector2(120, 700), Vector2(20, 300), Vector2(-46, -170)]), c.darkened(.14))
+				for f in [[-268, -172, -330, 90, -350, 330, 17], [-150, -164, -130, 120, -190, 420, 24], [-46, -170, 30, 60, 60, 260, 13]]:
+					var m := Vector2(f[2], f[3]); draw_polyline(PackedVector2Array([Vector2(f[0], f[1]), Vector2(f[0], f[1]).lerp(m, .5) + Vector2(16, 0), m, Vector2(f[4], f[5])]), lava, f[6], true)
+					draw_polyline(PackedVector2Array([Vector2(f[0], f[1]), Vector2(f[0], f[1]).lerp(m, .5) + Vector2(16, 0), m]), hot, f[6] * .4, true)
+				draw_colored_polygon(PackedVector2Array([Vector2(-318, -190), Vector2(-268, -172), Vector2(-214, -186), Vector2(-150, -164), Vector2(-92, -188), Vector2(-46, -170), Vector2(4, -192), Vector2(-60, -214), Vector2(-160, -222), Vector2(-260, -214)]), hot)
 				for i in 9: draw_circle(Vector2(-160 + r.randf_range(-120, 120), -420 - i * 40), 60 + i * 9, Color(.16, .07, .1, .35))
 			_ridge(r, y, 90, 90, c)
 		"jungle":

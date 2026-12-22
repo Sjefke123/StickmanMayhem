@@ -45,10 +45,9 @@ static func draw(c: CanvasItem, k: String, p: Vector2, rot: float, t: float) -> 
 		"plasma":
 			c.draw_circle(p, 24 + sin(t * 20) * 3, Color("b05cff", .3)); c.draw_circle(p, 15, Color("b05cff")); c.draw_circle(p, 8, Color.WHITE)
 		"bomb", "sticky", "ball":
-			var col: Color = {"bomb": Color("3a3f4b"), "sticky": Color("ff6bb5"), "ball": Color("2a2d38")}[k]
-			var r := 12.0 if k != "ball" else 18.0
-			c.draw_circle(p, r + 2.5, Color("14151d")); c.draw_circle(p, r, col); c.draw_circle(p - Vector2(4, 4), 3, Color(1, 1, 1, .5))
-			if k != "ball": c.draw_line(p + d.rotated(-1) * r, p + d.rotated(-1) * (r + 9), Color("e6d3a8"), 3); c.draw_circle(p + d.rotated(-1) * (r + 9), 4 + sin(t * 40) * 1.5, Color("ffc400"))
+			if k != "ball": c.draw_set_transform_matrix(Transform2D(t * 6, p) * Transform2D(0, Vector2(-13, -2))); ItemArt.draw(c, k); c.draw_set_transform(Vector2.ZERO)
+			else: c.draw_circle(p, 21, Color("12131c"), true, -1, true); c.draw_circle(p, 17.5, Color("3a4054"), true, -1, true); c.draw_circle(p - Vector2(6, 6), 4.5, Color(1, 1, 1, .7), true, -1, true)
+			if k != "ball": var fu := p + Vector2(22, -22).rotated(t * 6); c.draw_circle(fu, 6 + sin(t * 40) * 2, Color("ff7a2e")); c.draw_circle(fu, 3.4, Color("fff3c0"))
 		"frost", "shard":
 			var s := 1.0 if k == "frost" else 1.5
 			c.draw_colored_polygon(PackedVector2Array([p + d * 16 * s, p + n * 7 * s, p - d * 16 * s, p - n * 7 * s]), Color("b8f3ff")); c.draw_line(p - d * 12 * s, p + d * 12 * s, Color.WHITE, 2)

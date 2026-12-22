@@ -41,6 +41,9 @@ func _check_update() -> void:
 	update_checked = true
 	var r: Dictionary = await Api.check_update()
 	if not r.is_empty() and screen_name == "menu": dialog(screens.update_dialog(r))
+	if Api.configured():
+		var c: Dictionary = await Api.call_api("GET", "/config")
+		if c.ok and str(c.data.get("announcement", "")) != "": toast(str(c.data.announcement))
 
 # screens --------------------------------------------------------------
 func go(n: String, arg = null) -> void:

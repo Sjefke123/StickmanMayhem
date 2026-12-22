@@ -51,94 +51,21 @@ static func by_index(i: int) -> String:
 
 ## Draws a weapon with its grip at the origin, pointing along +X. Used in fights, menus and icons.
 static func draw(c: CanvasItem, id: String, t: float = 0.0, s: float = 1.0) -> void:
-	var w := get_w(id)
-	var col := Color(w.color)
-	var l: float = float(w.reach) * s
-	var ink := Color("14151d")
-	var wood := Color("7a4a28")
-	match w.draw:
-		"none":
-			pass
-		"blade", "crystal", "flame":
-			var th := 5.0 * s
-			if w.draw == "crystal":
-				_poly(c, [Vector2(0, -th), Vector2(l * .3, -th * 1.7), Vector2(l * .55, -th * .9), Vector2(l * .8, -th * 1.3), Vector2(l, 0), Vector2(l * .7, th * 1.2), Vector2(l * .4, th * .9), Vector2(0, th)], col, ink)
-				c.draw_line(Vector2(4, 0), Vector2(l * .85, 0), Color.WHITE, 1.5 * s, true)
-			elif w.draw == "flame":
-				var pts := [Vector2(0, -th * .8)]
-				for i in 5:
-					pts.append(Vector2(l * (.18 + i * .17), -th * (1.0 + sin(t * 14.0 + i * 1.9) * .7)))
-				pts.append(Vector2(l * 1.05, sin(t * 11.0) * 3.0))
-				for i in 5:
-					pts.append(Vector2(l * (.86 - i * .17), th * (1.0 + cos(t * 13.0 + i * 1.7) * .6)))
-				_poly(c, pts, col, Color("7c1d05"))
-				c.draw_line(Vector2(4, 0), Vector2(l * .86, 0), Color("ffe9a0"), 3.0 * s, true)
-			else:
-				_poly(c, [Vector2(0, -th), Vector2(l * .86, -th * .8), Vector2(l, 0), Vector2(l * .86, th * .8), Vector2(0, th)], col, ink)
-				c.draw_line(Vector2(4, 0), Vector2(l * .84, 0), col.darkened(.3), 1.5 * s, true)
-			c.draw_line(Vector2(0, -11 * s), Vector2(0, 11 * s), Color("d8a02f"), 5 * s, true)
-			c.draw_line(Vector2(-12 * s, 0), Vector2(0, 0), wood, 5 * s, true)
-		"katana":
-			var top := []
-			var bot := []
-			for i in 7:
-				var f := i / 6.0
-				var y := -sin(f * PI * .5) * 9.0 * s
-				top.append(Vector2(l * f, y - 3.2 * s * (1.0 - f * .6)))
-				bot.push_front(Vector2(l * f, y + 2.6 * s * (1.0 - f)))
-			_poly(c, top + bot, col, ink)
-			c.draw_circle(Vector2.ZERO, 6 * s, Color("d8a02f"))
-			c.draw_line(Vector2(-18 * s, 2 * s), Vector2.ZERO, Color("b3202a"), 5 * s, true)
-		"axe":
-			c.draw_line(Vector2(-12 * s, 0), Vector2(l, 0), wood, 6 * s, true)
-			_poly(c, [Vector2(l * .72, -4 * s), Vector2(l * .62, -24 * s), Vector2(l * .9, -30 * s), Vector2(l * 1.14, -20 * s), Vector2(l * .98, -4 * s)], col, ink)
-			_poly(c, [Vector2(l * .74, 4 * s), Vector2(l * .7, 15 * s), Vector2(l * .98, 15 * s), Vector2(l * .96, 4 * s)], col.darkened(.2), ink)
-		"hammer":
-			c.draw_line(Vector2(-12 * s, 0), Vector2(l, 0), wood, 6 * s, true)
-			_poly(c, [Vector2(l * .7, -23 * s), Vector2(l * 1.16, -23 * s), Vector2(l * 1.16, 23 * s), Vector2(l * .7, 23 * s)], col, ink)
-			c.draw_rect(Rect2(l * .7, -4 * s, l * .46, 8 * s), Color("ffc400") if w.fx == "none" else col.lightened(.5))
-			if w.fx == "gravity":
-				c.draw_arc(Vector2(l * .93, 0), (28 + sin(t * 6) * 3) * s, t * 4, t * 4 + 4.2, 20, col.lightened(.3), 3 * s, true)
-		"mace":
-			c.draw_line(Vector2(-12 * s, 0), Vector2(l * .8, 0), wood, 6 * s, true)
-			for i in 8:
-				var d := Vector2.from_angle(i * TAU / 8.0)
-				c.draw_line(Vector2(l * .9, 0) + d * 8 * s, Vector2(l * .9, 0) + d * 20 * s, ink, 5 * s, true)
-			c.draw_circle(Vector2(l * .9, 0), 14 * s, ink)
-			c.draw_circle(Vector2(l * .9, 0), 11.5 * s, col)
-		"scythe":
-			c.draw_line(Vector2(-22 * s, 0), Vector2(l * .95, 0), Color("4a3a55"), 6 * s, true)
-			_poly(c, [Vector2(l * .9, -3 * s), Vector2(l * 1.06, 16 * s), Vector2(l * .98, 42 * s), Vector2(l * .7, 58 * s), Vector2(l * .84, 36 * s), Vector2(l * .8, 6 * s)], col, ink)
-		"spear":
-			c.draw_line(Vector2(-34 * s, 0), Vector2(l * .84, 0), wood, 5 * s, true)
-			_poly(c, [Vector2(l * .78, 0), Vector2(l * .86, -9 * s), Vector2(l * 1.06, 0), Vector2(l * .86, 9 * s)], col, ink)
-			if w.fx == "shock":
-				_zig(c, Vector2(l * .3, 0), Vector2(l, 0), t, col.lightened(.4), 2 * s)
-		"boomerang":
-			_poly(c, [Vector2(-3, -5) * s, Vector2(24, -17) * s, Vector2(29, -11) * s, Vector2(9, 0) * s, Vector2(29, 11) * s, Vector2(24, 17) * s, Vector2(-3, 5) * s], col, ink)
-		"bow":
-			c.draw_arc(Vector2(-14 * s, 0), 32 * s, -1.05, 1.05, 18, ink, 8 * s, true)
-			c.draw_arc(Vector2(-14 * s, 0), 32 * s, -1.05, 1.05, 18, col, 5 * s, true)
-			c.draw_line(Vector2(2, -28) * s, Vector2(2, 28) * s, Color("f4eeda"), 1.6 * s, true)
-		"crossbow":
-			c.draw_line(Vector2(-10 * s, 0), Vector2(l, 0), col, 8 * s, true)
-			c.draw_line(Vector2(l * .7, -20 * s), Vector2(l * .95, 0), Color("b7c0cc"), 5 * s, true)
-			c.draw_line(Vector2(l * .7, 20 * s), Vector2(l * .95, 0), Color("b7c0cc"), 5 * s, true)
-			c.draw_line(Vector2(l * .7, -20 * s), Vector2(l * .7, 20 * s), Color("f4eeda"), 1.5 * s, true)
-		"gun":
-			_poly(c, [Vector2(-8, -8) * s, Vector2(l * .7, -10 * s), Vector2(l * .7, 6 * s), Vector2(4 * s, 6 * s), Vector2(0, 16 * s), Vector2(-9 * s, 14 * s)], Color("39404f"), ink)
-			_poly(c, [Vector2(l * .62, -7 * s), Vector2(l * 1.02, -9 * s), Vector2(l * 1.02, 5 * s), Vector2(l * .62, 3 * s)], col, ink)
-			c.draw_line(Vector2(2 * s, -3 * s), Vector2(l * .5, -3 * s), col.lightened(.2 + .2 * sin(t * 6)), 3 * s, true)
-		"staff":
-			c.draw_line(Vector2(-34 * s, 0), Vector2(l * .85, 0), Color("4d6a8f"), 5 * s, true)
-			c.draw_circle(Vector2(l, 0), (11 + sin(t * 5) * 1.5) * s, Color(col, .35))
-			c.draw_circle(Vector2(l, 0), 8 * s, col)
-		"bomb":
-			c.draw_circle(Vector2(14, 0) * s, 13 * s, ink)
-			c.draw_circle(Vector2(14, 0) * s, 11 * s, col)
-			c.draw_circle(Vector2(10, -4) * s, 3 * s, Color(1, 1, 1, .5))
-			c.draw_line(Vector2(20, -10) * s, Vector2(27, -18) * s, Color("e6d3a8"), 3 * s, true)
-			c.draw_circle(Vector2(27, -18) * s, (3 + sin(t * 20)) * s, Color("ffc400"))
+	if not ItemArt.ART.has(id): return
+	var w := get_w(id); var l: float = float(w.reach) * s
+	ItemArt.draw(c, id, s)
+	# moving light on the elemental weapons
+	match id:
+		"flamesword", "flamer":
+			for i in 4:
+				var k := fmod(t * 1.7 + i * .25, 1.0); var x := l * (.3 + .2 * i) if id == "flamesword" else l * (1.0 + k * .3)
+				c.draw_circle(Vector2(x, (-8 - k * 18) * s if id == "flamesword" else sin(t * 9 + i * 2) * 5 * s), (1 - k) * 4.5 * s, Color("ffc23a", 1 - k))
+		"stormspear": _zig(c, Vector2(l * .45, 0), Vector2(l * 1.05, 0), t, Color("fff6a8"), 2 * s)
+		"tesla": _zig(c, Vector2(l * .3, -10 * s), Vector2(l, 0), t, Color("dcebff"), 2 * s)
+		"iceblade", "froststaff":
+			for i in 3:
+				var k := fmod(t * .8 + i * .33, 1.0); c.draw_circle(Vector2(l * (.45 + i * .25), (8 + k * 14) * s), (1 - k) * 2.6 * s, Color("ffffff", 1 - k))
+		"gravhammer", "gravgun": c.draw_arc(Vector2(l * (.92 if id == "gravhammer" else 1.0), 0), ((17 if id == "gravhammer" else 11) + sin(t * 6) * 2) * s, t * 4, t * 4 + 4.2, 18, Color("c9a8ff"), 2.4 * s, true)
 
 static func _poly(c: CanvasItem, pts: Array, fill: Color, line: Color) -> void:
 	var p := PackedVector2Array(pts)

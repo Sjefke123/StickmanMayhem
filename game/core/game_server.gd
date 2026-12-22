@@ -16,6 +16,7 @@ var key := ""
 var max_rooms := 24
 var next_id := 1
 var tick := 0
+var maintenance := false
 var crypto := Crypto.new()
 
 class Client:
@@ -108,6 +109,7 @@ func _msg(c: Client, m: Dictionary) -> void:
 	if t == "ping": tell(c, {"t": "pong", "c": m.get("c", 0)}); return
 	if t == "hello": _hello(c, m); return
 	if not c.ready: return
+	if maintenance and t in ["queue", "create"]: err(c, "Online battles are paused for maintenance. Try again later."); return
 	match t:
 		"queue":
 			var q := str(m.get("mode", ""))
@@ -250,4 +252,5 @@ func _presence() -> void:
 	var u := {}; var on := 0; var battles := 0
 	for c in peers.values(): if c.ws and c.ready: on += 1; if c.user != "": u[c.user] = c.room if rooms.has(c.room) and rooms[c.room].priv and rooms[c.room].m == null else ""
 	for r in rooms.values(): if r.m: battles += 1
-	_backend("/internal/presence", {"users": u, "online": on, "battles": battles, "rooms": rooms.size(), "queued": queues["1v1"].size() + queues["2v2"].size() + queues["ffa"].size(), "fps": Engine.get_frames_per_second()})
+	var ans := await _backend("/internal/presence", {"users": u, "online": on, "battles": battles, "rooms": rooms.size(), "queued": queues["1v1"].size() + queues["2v2"].size() + queues["ffa"].size(), "fps": Engine.get_frames_per_second()})
+	if ans.has("ok"): maintenance = bool(ans.get("maintenance", false))

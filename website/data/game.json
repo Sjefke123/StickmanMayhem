@@ -1,0 +1,517 @@
+{
+ "achievements": 16,
+ "arenas": [
+  {
+   "blurb": "Lava rises, geysers launch. Keep climbing.",
+   "gravity": 1700.0,
+   "hazards": [
+    "lava",
+    "geyser",
+    "geyser"
+   ],
+   "id": "volcano",
+   "name": "Cinder Crater",
+   "sky": [
+    "2a0a12",
+    "c4401a"
+   ],
+   "trim": "ff7a2e"
+  },
+  {
+   "blurb": "Bouncy mushrooms, a swinging log and hidden spikes.",
+   "gravity": 1700.0,
+   "hazards": [
+    "spikes",
+    "bounce",
+    "bounce",
+    "pendulum"
+   ],
+   "id": "jungle",
+   "name": "Tangle Temple",
+   "sky": [
+    "0d3b3a",
+    "9ad06a"
+   ],
+   "trim": "5fbf3f"
+  },
+  {
+   "blurb": "The deck rolls and cannonballs fly.",
+   "gravity": 1700.0,
+   "hazards": [
+    "tilt",
+    "cannon"
+   ],
+   "id": "pirate",
+   "name": "The Rusty Kraken",
+   "sky": [
+    "0f1e4a",
+    "e98a5b"
+   ],
+   "trim": "c98b4b"
+  },
+  {
+   "blurb": "Slippery ice under, sharp icicles above.",
+   "gravity": 1700.0,
+   "hazards": [
+    "falling"
+   ],
+   "id": "frozen",
+   "name": "Frostfang Peak",
+   "sky": [
+    "0b2148",
+    "9fd8ef"
+   ],
+   "trim": "eaf9ff"
+  },
+  {
+   "blurb": "Low gravity and lasers. Do not drift off.",
+   "gravity": 780.0,
+   "hazards": [
+    "laser",
+    "laser"
+   ],
+   "id": "space",
+   "name": "Orbit Nine",
+   "sky": [
+    "05060f",
+    "1b1440"
+   ],
+   "trim": "19e3ff"
+  },
+  {
+   "blurb": "Swinging axes guard the great hall.",
+   "gravity": 1700.0,
+   "hazards": [
+    "pendulum",
+    "pendulum",
+    "spikes"
+   ],
+   "id": "castle",
+   "name": "Ironkeep",
+   "sky": [
+    "1c1a2e",
+    "6b5a7a"
+   ],
+   "trim": "8c91a5"
+  },
+  {
+   "blurb": "Gusts of wind and a very long way down.",
+   "gravity": 1500.0,
+   "hazards": [
+    "wind",
+    "bounce"
+   ],
+   "id": "islands",
+   "name": "Skydrift Isles",
+   "sky": [
+    "2a6fd6",
+    "c9efff"
+   ],
+   "trim": "7ed957"
+  },
+  {
+   "blurb": "Electric floors, saw blades and conveyor belts.",
+   "gravity": 1700.0,
+   "hazards": [
+    "electric",
+    "conveyor",
+    "conveyor",
+    "saw"
+   ],
+   "id": "lab",
+   "name": "Sublevel 13",
+   "sky": [
+    "0a1a1c",
+    "17464a"
+   ],
+   "trim": "4dffb8"
+  },
+  {
+   "blurb": "Platforms fade and restless ghosts wander.",
+   "gravity": 1600.0,
+   "hazards": [
+    "ghost",
+    "ghost"
+   ],
+   "id": "haunted",
+   "name": "Hollow Manor",
+   "sky": [
+    "0c0a1e",
+    "3e2a5c"
+   ],
+   "trim": "8f7bd1"
+  },
+  {
+   "blurb": "Sandstorms push, quicksand holds.",
+   "gravity": 1700.0,
+   "hazards": [
+    "quicksand",
+    "wind",
+    "falling"
+   ],
+   "id": "desert",
+   "name": "Scarab Sands",
+   "sky": [
+    "d9743a",
+    "ffe2a0"
+   ],
+   "trim": "f4cf83"
+  }
+ ],
+ "bosses": [
+  {
+   "arena": "volcano",
+   "hp": 620.0,
+   "id": "magmor",
+   "name": "Magmor",
+   "title": "The Molten King",
+   "weapon": "Meteor Hammer"
+  },
+  {
+   "arena": "pirate",
+   "hp": 640.0,
+   "id": "bonebeard",
+   "name": "Captain Bonebeard",
+   "title": "Terror of the Tides",
+   "weapon": "Timber Axe"
+  },
+  {
+   "arena": "frozen",
+   "hp": 760.0,
+   "id": "colossus",
+   "name": "Frostbite Colossus",
+   "title": "The Walking Winter",
+   "weapon": "Frostbite Blade"
+  },
+  {
+   "arena": "lab",
+   "hp": 700.0,
+   "id": "overseer",
+   "name": "VX-9 Overseer",
+   "title": "Sublevel Security",
+   "weapon": "Tesla Coilgun"
+  },
+  {
+   "arena": "desert",
+   "hp": 780.0,
+   "id": "pharaoh",
+   "name": "Pharaoh Dusk",
+   "title": "Keeper of the Storm",
+   "weapon": "Storm Spear"
+  }
+ ],
+ "cosmetics": {
+  "acc": 6,
+  "color": 12,
+  "eyes": 7,
+  "face": 7,
+  "hat": 10,
+  "skin": 8,
+  "style": 6,
+  "trail": 6,
+  "victory": 5
+ },
+ "missions": 9,
+ "weapons": [
+  {
+   "cat": "melee",
+   "cd": 0.3,
+   "coins": 0,
+   "dmg": 6,
+   "fx": "none",
+   "heavy": 12,
+   "id": "fists",
+   "level": 1,
+   "name": "Fists",
+   "reach": 12
+  },
+  {
+   "cat": "melee",
+   "cd": 0.44,
+   "coins": 0,
+   "dmg": 11,
+   "fx": "none",
+   "heavy": 19,
+   "id": "sword",
+   "level": 1,
+   "name": "Arming Sword",
+   "reach": 62
+  },
+  {
+   "cat": "melee",
+   "cd": 0.24,
+   "coins": 0,
+   "dmg": 7,
+   "fx": "bleed",
+   "heavy": 14,
+   "id": "dagger",
+   "level": 1,
+   "name": "Twin Fang",
+   "reach": 34
+  },
+  {
+   "cat": "melee",
+   "cd": 0.38,
+   "coins": 300,
+   "dmg": 13,
+   "fx": "bleed",
+   "heavy": 23,
+   "id": "katana",
+   "level": 3,
+   "name": "Moonwake Katana",
+   "reach": 74
+  },
+  {
+   "cat": "melee",
+   "cd": 0.62,
+   "coins": 150,
+   "dmg": 16,
+   "fx": "none",
+   "heavy": 27,
+   "id": "axe",
+   "level": 2,
+   "name": "Timber Axe",
+   "reach": 56
+  },
+  {
+   "cat": "melee",
+   "cd": 0.66,
+   "coins": 1100,
+   "dmg": 14,
+   "fx": "bleed",
+   "heavy": 24,
+   "id": "scythe",
+   "level": 9,
+   "name": "Gravekeeper",
+   "reach": 80
+  },
+  {
+   "cat": "melee",
+   "cd": 0.78,
+   "coins": 400,
+   "dmg": 18,
+   "fx": "none",
+   "heavy": 32,
+   "id": "hammer",
+   "level": 4,
+   "name": "Meteor Hammer",
+   "reach": 58
+  },
+  {
+   "cat": "melee",
+   "cd": 0.54,
+   "coins": 450,
+   "dmg": 14,
+   "fx": "none",
+   "heavy": 24,
+   "id": "mace",
+   "level": 5,
+   "name": "Spike Mace",
+   "reach": 48
+  },
+  {
+   "cat": "melee",
+   "cd": 0.5,
+   "coins": 200,
+   "dmg": 12,
+   "fx": "none",
+   "heavy": 21,
+   "id": "spear",
+   "level": 2,
+   "name": "Long Spear",
+   "reach": 108
+  },
+  {
+   "cat": "ranged",
+   "cd": 0.75,
+   "coins": 550,
+   "dmg": 11,
+   "fx": "none",
+   "heavy": 17,
+   "id": "boomerang",
+   "level": 6,
+   "name": "Bonkerang",
+   "reach": 26
+  },
+  {
+   "cat": "ranged",
+   "cd": 0.62,
+   "coins": 0,
+   "dmg": 14,
+   "fx": "none",
+   "heavy": 25,
+   "id": "bow",
+   "level": 1,
+   "name": "Hunter Bow",
+   "reach": 30
+  },
+  {
+   "cat": "ranged",
+   "cd": 1.0,
+   "coins": 500,
+   "dmg": 20,
+   "fx": "none",
+   "heavy": 32,
+   "id": "crossbow",
+   "level": 5,
+   "name": "Iron Crossbow",
+   "reach": 34
+  },
+  {
+   "cat": "ranged",
+   "cd": 0.22,
+   "coins": 350,
+   "dmg": 7,
+   "fx": "none",
+   "heavy": 17,
+   "id": "blaster",
+   "level": 3,
+   "name": "Pulse Blaster",
+   "reach": 28
+  },
+  {
+   "cat": "ranged",
+   "cd": 0.85,
+   "coins": 700,
+   "dmg": 5,
+   "fx": "none",
+   "heavy": 7,
+   "id": "scatter",
+   "level": 7,
+   "name": "Scatter Cannon",
+   "reach": 36
+  },
+  {
+   "cat": "ranged",
+   "cd": 1.05,
+   "coins": 1500,
+   "dmg": 19,
+   "fx": "none",
+   "heavy": 30,
+   "id": "plasma",
+   "level": 11,
+   "name": "Plasma Launcher",
+   "reach": 42
+  },
+  {
+   "cat": "ranged",
+   "cd": 0.95,
+   "coins": 400,
+   "dmg": 26,
+   "fx": "none",
+   "heavy": 34,
+   "id": "bomb",
+   "level": 4,
+   "name": "Round Bombs",
+   "reach": 18
+  },
+  {
+   "cat": "ranged",
+   "cd": 1.0,
+   "coins": 850,
+   "dmg": 24,
+   "fx": "none",
+   "heavy": 32,
+   "id": "sticky",
+   "level": 8,
+   "name": "Gum Bombs",
+   "reach": 18
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.48,
+   "coins": 650,
+   "dmg": 10,
+   "fx": "freeze",
+   "heavy": 18,
+   "id": "iceblade",
+   "level": 6,
+   "name": "Frostbite Blade",
+   "reach": 66
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.6,
+   "coins": 1200,
+   "dmg": 9,
+   "fx": "freeze",
+   "heavy": 16,
+   "id": "froststaff",
+   "level": 10,
+   "name": "Blizzard Staff",
+   "reach": 54
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.46,
+   "coins": 750,
+   "dmg": 11,
+   "fx": "burn",
+   "heavy": 20,
+   "id": "flamesword",
+   "level": 7,
+   "name": "Ember Edge",
+   "reach": 66
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.09,
+   "coins": 1700,
+   "dmg": 3,
+   "fx": "burn",
+   "heavy": 5,
+   "id": "flamer",
+   "level": 12,
+   "name": "Dragon Breath",
+   "reach": 38
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.54,
+   "coins": 1000,
+   "dmg": 11,
+   "fx": "shock",
+   "heavy": 20,
+   "id": "stormspear",
+   "level": 9,
+   "name": "Storm Spear",
+   "reach": 100
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.72,
+   "coins": 1900,
+   "dmg": 12,
+   "fx": "shock",
+   "heavy": 20,
+   "id": "tesla",
+   "level": 13,
+   "name": "Tesla Coilgun",
+   "reach": 36
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.82,
+   "coins": 2200,
+   "dmg": 15,
+   "fx": "gravity",
+   "heavy": 26,
+   "id": "gravhammer",
+   "level": 14,
+   "name": "Singularity Maul",
+   "reach": 60
+  },
+  {
+   "cat": "elemental",
+   "cd": 1.3,
+   "coins": 2600,
+   "dmg": 10,
+   "fx": "gravity",
+   "heavy": 16,
+   "id": "gravgun",
+   "level": 15,
+   "name": "Vortex Projector",
+   "reach": 40
+  }
+ ]
+}

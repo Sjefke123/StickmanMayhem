@@ -24,3 +24,16 @@ jobs:
       - run: tests/run_game_tests.sh
       - run: node --test tests/backend.test.js
       - run: node tests/online_test.js
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mayhem .
+      - name: Container serves the site and its game server answers
+        run: |
+          docker run -d --name m -p 8080:8080 mayhem
+          for i in $(seq 40); do curl -fs localhost:8080/api/v1/status | grep -q '"game_server":true' && break; sleep 2; done
+          curl -fs localhost:8080/api/v1/status | tee /dev/stderr | grep -q '"game_server":true' || { docker logs m; exit 1; }
+          curl -fsL localhost:8080/downloads/StickmanMayhem-android.apk | sha256sum
+          docker exec -e ADMIN_PASSWORD="$(openssl rand -hex 12)" m node backend/src/cli.js create-admin ci-admin

@@ -1,0 +1,40 @@
+{
+ "releases": [
+  {
+   "platform": "android",
+   "version": "1.0.0",
+   "version_code": 1,
+   "min_os": "Android 7.0+",
+   "path": "build/android/StickmanMayhem.apk",
+   "url": "downloads/StickmanMayhem-android.apk",
+   "size": 29317958,
+   "sha256": "969b55a43a4d0f693acf830dca8bd004c8cd20989a8326335428b34e604c0a81",
+   "date": "2026-12-22",
+   "changelog": "The first version of Stickman Mayhem is here.\n\n## What is in it\n- Ten arenas, each with its own hazards\n- 25 weapons, from bare fists to a black hole launcher\n- Classic battles for one on one, two on two and free-for-all\n- Survival with a boss every fifth wave, five boss fights and a tournament\n- Local multiplayer for up to four players\n- Online battles with matchmaking and private room codes\n- Touch controls you can move and resize, plus keyboard and controller support\n\n## Good to know\n- Online battles need our game server. The site shows whether it is running."
+  },
+  {
+   "platform": "windows",
+   "version": "1.0.0",
+   "version_code": 1,
+   "min_os": "Windows 10+",
+   "path": "build/windows/StickmanMayhem-windows.zip",
+   "url": "downloads/StickmanMayhem-windows.zip",
+   "size": 37203172,
+   "sha256": "2ba9bd8dc15966564fd519f5b7072cd8ad4d3d7c3b293e2b5607dd2d6d89fcd4",
+   "date": "2026-12-22",
+   "changelog": "The first version of Stickman Mayhem is here.\n\n## What is in it\n- Ten arenas, each with its own hazards\n- 25 weapons, from bare fists to a black hole launcher\n- Classic battles for one on one, two on two and free-for-all\n- Survival with a boss every fifth wave, five boss fights and a tournament\n- Local multiplayer for up to four players\n- Online battles with matchmaking and private room codes\n- Touch controls you can move and resize, plus keyboard and controller support\n\n## Good to know\n- Online battles need our game server. The site shows whether it is running."
+  },
+  {
+   "platform": "linux",
+   "version": "1.0.0",
+   "version_code": 1,
+   "min_os": "Linux x86_64",
+   "path": "build/linux/StickmanMayhem-linux.zip",
+   "url": "downloads/StickmanMayhem-linux.zip",
+   "size": 29907116,
+   "sha256": "23f892f1dedd9e2f73e223a564341c4392110d8fafa202d7836439ba9adfb2ca",
+   "date": "2026-12-22",
+   "changelog": "The first version of Stickman Mayhem is here.\n\n## What is in it\n- Ten arenas, each with its own hazards\n- 25 weapons, from bare fists to a black hole launcher\n- Classic battles for one on one, two on two and free-for-all\n- Survival with a boss every fifth wave, five boss fights and a tournament\n- Local multiplayer for up to four players\n- Online battles with matchmaking and private room codes\n- Touch controls you can move and resize, plus keyboard and controller support\n\n## Good to know\n- Online battles need our game server. The site shows whether it is running."
+  }
+ ]
+}
