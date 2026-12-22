@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."; ROOT=$PWD; G="${GODOT:-godot}"; T="${*:-android debug a
 python3 tools/export_presets.py >/dev/null; mkdir -p build/{android,web,windows,linux}
 exp() { local l; l=$(mktemp); echo "== $1"; rm -f "$ROOT/$3"; timeout 280 "$G" --headless --path game "$2" "$1" "$ROOT/$3" >"$l" 2>&1 || true; grep -E '^(ERROR|SCRIPT ERROR|WARNING: .*export)' "$l" | sort | uniq -c | head -8 || true; [ -s "$3" ] || { tail -30 "$l"; echo "export failed: $1"; exit 1; }; }
 if [[ " $T " =~ \ (android|aab|debug)\  ]]; then
+  tools/patch_android_template.sh
   S="${SM_SIGNING_DIR:-$HOME/stickman-signing}"; set -a; [ -f "$S/signing.env" ] && . "$S/signing.env"; set +a
   export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$S/release.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER="${SM_KEY_ALIAS:-}" GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${SM_KEY_PASSWORD:-}"
 fi

@@ -10,3 +10,4 @@ node_modules/
 /build/android/*.apks
 /build/windows/*.exe
 _site/
+/build/templates/

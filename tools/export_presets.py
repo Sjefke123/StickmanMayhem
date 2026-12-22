@@ -28,7 +28,7 @@ script_export_mode=2
 [preset.{n}.options]
 '''); out.extend(f'{k}={val(v)}' for k,v in opts.items()); out.append(''); n+=1
 def android(name,path,x86,v7,compress):
-    preset(name,'Android',path,{'gradle_build/use_gradle_build':False,'gradle_build/compress_native_libraries':compress,'gradle_build/export_format':0,
+    preset(name,'Android',path,{'custom_template/debug':'../build/templates/android_debug.apk','custom_template/release':'../build/templates/android_release.apk','gradle_build/use_gradle_build':False,'gradle_build/compress_native_libraries':compress,'gradle_build/export_format':0,
      'architectures/armeabi-v7a':v7,'architectures/arm64-v8a':True,'architectures/x86':False,'architectures/x86_64':x86,
      'version/code':code,'version/name':ver,'package/unique_name':'com.stickmanmayhem.game','package/name':'Stickman Mayhem','package/signed':True,'package/app_category':2,'package/retain_data_on_uninstall':False,'package/exclude_from_recents':False,'package/show_in_android_tv':False,'package/show_in_app_library':True,'package/show_as_launcher_app':False,
      'launcher_icons/main_192x192':'res://assets/icons/icon_192.png','launcher_icons/adaptive_foreground_432x432':'res://assets/icons/adaptive_fg.png','launcher_icons/adaptive_monochrome_432x432':'res://assets/icons/adaptive_mono.png','launcher_icons/adaptive_background_432x432':'res://assets/icons/adaptive_bg.png',
