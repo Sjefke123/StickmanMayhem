@@ -11,13 +11,18 @@ if (c && !still && innerWidth > 760) {
     for (let k = 0; k < 9; k++) {
       if (drag !== null) { P[drag].x += (m.x - P[drag].x) * .5; P[drag].y += (m.y - P[drag].y) * .5; }
       for (const s of S) { const a = P[s.a], b = P[s.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; if (s.soft && d > s.l * .55) continue; const f = (d - (s.soft ? s.l * .55 : s.l)) / d * .5; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; }
-      P.forEach((p, i) => { const r = i ? 10 : 26; if (p.y > H - r) { p.y = H - r; p.px += (p.x - p.px) * .12; } if (p.y < r) p.y = r; if (p.x < r) p.x = r; if (p.x > W - r) p.x = W - r; });
+      P.forEach((p, i) => { const r = i ? 14 : 32; if (p.y > H - r) { p.y = H - r; p.px += (p.x - p.px) * .12; } if (p.y < r) p.y = r; if (p.x < r) p.x = r; if (p.x > W - r) p.x = W - r; });
     }
   }
   function draw() {
     g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
-    for (const [col, w] of [['#0b0c12', 27], ['#ffc400', 17]]) { g.strokeStyle = g.fillStyle = col; g.lineWidth = w; for (const [a, b] of B) { g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); } g.beginPath(); g.arc(P[0].x, P[0].y, 21 + (w - 17) / 2, 0, 7); g.fill(); }
-    const a = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x) - Math.PI / 2; g.save(); g.translate(P[0].x, P[0].y); g.rotate(a); g.fillStyle = '#ff2e63'; g.fillRect(-22, -13, 44, 8); g.fillStyle = '#0b0c12'; g.beginPath(); g.arc(-7, 2, 3, 0, 7); g.arc(8, 2, 3, 0, 7); g.fill(); g.restore();
+    for (const [col, w] of [['#0b0c12', 27], ['#ffc400', 17]]) { g.strokeStyle = g.fillStyle = col; g.lineWidth = w; for (const [a, b] of B) { g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); } g.beginPath(); g.arc(P[0].x, P[0].y, 27 + (w - 17) / 2, 0, 7); g.fill(); }
+    const dot = (x, y, r, k) => { g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    g.strokeStyle = '#ffe58a'; g.lineWidth = 3.4; for (const [a, b] of B.slice(1)) { const p = P[a], q = P[b], d = Math.hypot(q.x - p.x, q.y - p.y) || 1; let nx = (q.y - p.y) / d * 4, ny = -(q.x - p.x) / d * 4; if (nx + ny > 0) { nx = -nx; ny = -ny; } g.beginPath(); g.moveTo(p.x + (q.x - p.x) * .15 + nx, p.y + (q.y - p.y) * .15 + ny); g.lineTo(p.x + (q.x - p.x) * .85 + nx, p.y + (q.y - p.y) * .85 + ny); g.stroke(); }
+    for (const i of [4, 6]) { dot(P[i].x, P[i].y, 16, '#0b0c12'); dot(P[i].x, P[i].y, 11, '#94711c'); dot(P[i].x - 3, P[i].y - 4, 3, '#dcc88f'); }
+    for (const [k, i, d] of [[7, 8, -1], [9, 10, 1]]) { g.save(); g.translate(P[i].x, P[i].y); g.rotate(Math.atan2(P[i].y - P[k].y, P[i].x - P[k].x) - Math.PI / 2); g.scale(d, 1); g.beginPath(); g.moveTo(-10, -13); g.lineTo(9, -13); g.lineTo(11, -5); g.lineTo(23, 0); g.lineTo(23, 9); g.lineTo(-11, 9); g.closePath(); g.strokeStyle = '#0b0c12'; g.lineWidth = 10; g.stroke(); g.fillStyle = '#94711c'; g.fill(); g.fillStyle = '#f4f6fb'; g.fillRect(-11, 5, 34, 4); g.restore(); }
+    dot(P[0].x - 9, P[0].y - 14, 5, '#fff0b8');
+    const a = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x) - Math.PI / 2; g.save(); g.translate(P[0].x, P[0].y); g.rotate(a); g.fillStyle = '#ff2e63'; g.fillRect(-28, -18, 56, 9); for (const x of [-9, 9]) { g.fillStyle = '#0b0c12'; g.beginPath(); g.ellipse(x, 1, 9, 11.5, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, 1, 6.6, 9, 0, 0, 7); g.fill(); dot(x + 1, 2, 4.4, '#0b0c12'); dot(x - .5, -.5, 1.6, '#fff'); } g.strokeStyle = '#0b0c12'; g.lineWidth = 4; g.beginPath(); g.moveTo(-18, -12); g.lineTo(-3, -6); g.moveTo(18, -12); g.lineTo(3, -6); g.stroke(); g.restore();
   }
   const loop = t => { if (!seen) return; if (t - last > 15) { last = t; step(); draw(); } requestAnimationFrame(loop); };
   const at = e => { const r = c.getBoundingClientRect(); m.x = e.clientX - r.left; m.y = e.clientY - r.top; };
