@@ -18,6 +18,13 @@ export function openDb(dir) {
   CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY, v TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS hits(day TEXT NOT NULL, path TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day,path));
   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, who TEXT NOT NULL, action TEXT NOT NULL, created INTEGER NOT NULL);`);
+  // columns and tables added after 1.0.0; existing databases are upgraded in place
+  const add = (t, c, d) => { if (!db.prepare(`PRAGMA table_info(${t})`).all().some(x => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${d}`); };
+  for (const [c, d] of [['elo', 1000], ['peak', 1000], ['ranked', 0], ['streak', 0], ['best_streak', 0]]) add('online', c, `INTEGER NOT NULL DEFAULT ${d}`);
+  add('saves', 'best_endless', 'INTEGER NOT NULL DEFAULT 0'); add('saves', 'trusted_xp', 'INTEGER NOT NULL DEFAULT 0'); add('saves', 'flags', 'INTEGER NOT NULL DEFAULT 0');
+  db.exec(`CREATE TABLE IF NOT EXISTS matches(id INTEGER PRIMARY KEY, mode TEXT NOT NULL, arena TEXT NOT NULL, created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS match_players(match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, won INTEGER NOT NULL, kos INTEGER NOT NULL, damage INTEGER NOT NULL, delta INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(match_id,user_id));
+  CREATE INDEX IF NOT EXISTS mp_user ON match_players(user_id,match_id);`);
   const cache = new Map(); const q = s => { let p = cache.get(s); if (!p) cache.set(s, p = db.prepare(s)); return p; };
-  return { raw: db, get: (s, ...a) => q(s).get(...a), all: (s, ...a) => q(s).all(...a), run: (s, ...a) => q(s).run(...a), close: () => { cache.clear(); db.close(); } };
+  return { raw: db, get: (s, ...a) => q(s).get(...a), all: (s, ...a) => q(s).all(...a), run: (s, ...a) => q(s).run(...a), tx: f => { db.exec('BEGIN IMMEDIATE'); try { const r = f(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }, close: () => { cache.clear(); db.close(); } };
 }

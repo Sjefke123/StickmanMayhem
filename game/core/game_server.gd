@@ -9,8 +9,8 @@ var tcp := TCPServer.new()
 var peers := {}        # id -> Client
 var by_resume := {}
 var rooms := {}        # code -> Room
-var queues := {"1v1": [], "2v2": [], "ffa": []}
-const NEED := {"1v1": 2, "2v2": 4, "ffa": 4}
+var queues := {"1v1": [], "2v2": [], "ffa": [], "ranked": []}
+const NEED := {"1v1": 2, "2v2": 4, "ffa": 4, "ranked": 2}
 var backend := ""
 var key := ""
 var max_rooms := 24
@@ -21,10 +21,11 @@ var crypto := Crypto.new()
 
 class Client:
 	var id := ""; var ws: WebSocketPeer; var resume := ""; var name := "Guest"; var user := ""; var cos := {}; var loadout := ["sword", "bow"]
-	var ready := false; var room := ""; var gone := 0.0; var born := 0.0; var msgs := 0; var x := 0.0; var y := 0.0; var held := 0; var edges := 0; var idx := -1; var busy := false; var q := ""
+	var ready := false; var room := ""; var gone := 0.0; var born := 0.0; var msgs := 0; var x := 0.0; var y := 0.0; var held := 0; var edges := 0; var idx := -1; var busy := false; var q := ""; var elo := 1000; var since := 0
 
 class Room:
 	var code := ""; var priv := true; var host := ""; var members: Array = []; var bots := 0; var arena := ""; var teams := false; var mode := "ffa"
+	var roster := []             # [account, fighter index] at the start: whoever leaves early still gets the loss
 	var vp: SubViewport; var m: Match; var cfg := {}; var ended := 0.0
 
 func _ready() -> void:
@@ -114,7 +115,8 @@ func _msg(c: Client, m: Dictionary) -> void:
 		"queue":
 			var q := str(m.get("mode", ""))
 			if not queues.has(q) or c.room != "": return
-			_unqueue(c); queues[q].append(c.id); c.q = q; _queue_info(q)
+			if q == "ranked" and c.user == "": err(c, "Sign in to play ranked"); return
+			_unqueue(c); queues[q].append(c.id); c.q = q; c.since = Time.get_ticks_msec(); _queue_info(q)
 		"unqueue": _unqueue(c)
 		"create":
 			if c.room != "": _leave(c)
@@ -159,10 +161,26 @@ func _hello(c: Client, m: Dictionary) -> void:
 	var tok := str(m.get("token", ""))
 	if tok != "" and backend != "":
 		var r := await _backend("/internal/verify", {"token": tok})
-		if r.get("username"): c.user = r.username; c.name = r.username
+		if r.get("username"):
+			c.user = r.username; c.name = r.username; c.elo = int(r.get("elo", 1000))
+			_only_owned(c, r)
+	if c.user == "": _only_owned(c, {})
 	if c.user == "": c.name = ("~" + c.name).left(16)     # guests are marked, so nobody can pose as an account
 	c.resume = crypto.generate_random_bytes(16).hex_encode(); by_resume[c.resume] = c; c.ready = true; c.busy = false
 	tell(c, {"t": "welcome", "id": c.id, "resume": c.resume})
+
+## Nobody brings what they cannot have: secret weapons and skins need an account whose save holds them,
+## and a saved account only brings weapons it has unlocked.
+func _only_owned(c: Client, r: Dictionary) -> void:
+	var has: Array = r.get("weapons", []); var own: Array = r.get("owned", []); var saved: bool = r.get("saved", false); var lvl := int(r.get("level", 1)); var lo := []
+	for i in c.loadout.size():
+		var w: String = c.loadout[i]; var d: Dictionary = WeaponDB.ALL[w]
+		var fine: bool = has.has(w) if d.has("secret") or saved else true
+		if saved and int(d.get("level", 1)) > lvl + 1: fine = false
+		lo.append(w if fine or w == "fists" else ["sword", "bow"][i])
+	c.loadout = lo
+	for s in CosmeticDB.SLOTS:
+		if CosmeticDB.SLOTS[s][c.cos[s]].has("need") and not own.has(s + ":" + c.cos[s]): c.cos[s] = CosmeticDB.DEFAULT[s]
 
 func _backend(path: String, body: Dictionary) -> Dictionary:
 	if backend == "": return {}
@@ -180,9 +198,29 @@ func _queue_info(q: String) -> void:
 func _match_queue(q: String) -> void:
 	if queues[q].size() < NEED[q]: return
 	if rooms.size() >= max_rooms: return
+	var pick := _pick(q)
+	if pick.is_empty(): return
 	var r := Room.new(); r.code = _rand_code(); r.priv = false; r.mode = q; r.teams = q == "2v2"
-	for i in NEED[q]: var c: Client = peers[queues[q].pop_front()]; c.q = ""; c.room = r.code; r.members.append(c.id)
+	for id in pick: var c: Client = peers[id]; queues[q].erase(id); c.q = ""; c.room = r.code; r.members.append(id)
 	r.host = r.members[0]; rooms[r.code] = r; _start(r); _queue_info(q)
+
+## Who fights whom. Casual takes the longest waiting; ranked looks for a close rating and widens that every second.
+## One account can never meet itself.
+func _pick(q: String) -> Array:
+	var ids: Array = queues[q]; var out := []; var users := {}
+	if q == "ranked":
+		var now := Time.get_ticks_msec(); var best := []; var bd := 1e9
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var a: Client = peers[ids[i]]; var b: Client = peers[ids[j]]; var d := absf(a.elo - b.elo)
+				if a.user != b.user and d < bd and d <= 120.0 + (now - mini(a.since, b.since)) * 0.03: bd = d; best = [ids[i], ids[j]]
+		return best
+	for id in ids:
+		var c: Client = peers[id]
+		if c.user != "" and users.has(c.user): continue
+		users[c.user] = 1; out.append(id)
+		if out.size() == NEED[q]: return out
+	return []
 
 func _send_room(r: Room) -> void:
 	var ps := []
@@ -218,7 +256,8 @@ func _start(r: Room) -> void:
 		used[co] = 1; fs.append({"name": ["Noodle", "Crank", "Pogo"][b % 3], "team": i % 2 if r.teams else i, "control": "bot", "skill": .5, "cosmetics": {"color": co, "hat": "cap"}, "loadout": ["axe", "blaster"]}); i += 1
 	var ts := {}; for f in fs: ts[f.team] = 1
 	if ts.size() < 2: return
-	var ids := ArenaDB.ids()
+	r.roster = r.members.map(func(id): return [peers[id].user, peers[id].idx])
+	var ids := ArenaDB.open_ids(99, false)
 	r.cfg = {"mode": "versus", "arena": r.arena if r.arena != "" else ids[randi() % ids.size()], "rounds": 2 if n == 2 else 1, "fighters": fs, "teams": r.teams}
 	if r.vp: r.vp.queue_free()
 	r.vp = SubViewport.new(); r.vp.world_2d = World2D.new(); r.vp.size = Vector2i(4, 4); r.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(r.vp)
@@ -233,10 +272,9 @@ func _over(res: Dictionary, r: Room) -> void:
 	for id in r.members:
 		var c: Client = peers.get(id); if c == null: continue
 		tell(c, {"t": "end", "result": res})
-		if c.user != "":
-			for p in res.players: if p.idx == c.idx: rows.append({"username": c.user, "won": p.won, "kos": p.stats.kos, "damage": p.stats.dmg})
+	for q in r.roster: if q[0] != "": for p in res.players: if p.idx == q[1]: rows.append({"username": q[0], "won": p.won, "kos": p.stats.kos, "damage": p.stats.dmg})
 	# battles against bots only do not count for the online ranking
-	if rows.size() and r.members.size() > 1: _backend("/internal/result", {"mode": r.mode, "arena": res.arena, "players": rows})
+	if rows.size() and r.roster.size() > 1: _report({"mode": r.mode if not r.priv else "room", "arena": res.arena, "players": rows})
 	r.vp.queue_free(); r.vp = null; r.m = null
 	for id in r.members.duplicate():
 		var c: Client = peers.get(id)
@@ -247,10 +285,18 @@ func _over(res: Dictionary, r: Room) -> void:
 		for id in r.members: peers[id].room = ""; tell(peers[id], {"t": "left"})
 		rooms.erase(r.code)
 
+func _report(b: Dictionary) -> void:
+	var a := await _backend("/internal/result", b)
+	if not a.get("elo") is Dictionary: return
+	for c in peers.values():
+		if c.user != "" and a.elo.has(c.user):
+			c.elo = int(a.elo[c.user][0])
+			if b.mode == "ranked": tell(c, {"t": "rating", "elo": c.elo, "d": int(a.elo[c.user][1])})
+
 func _presence() -> void:
 	if backend == "": return
 	var u := {}; var on := 0; var battles := 0
 	for c in peers.values(): if c.ws and c.ready: on += 1; if c.user != "": u[c.user] = c.room if rooms.has(c.room) and rooms[c.room].priv and rooms[c.room].m == null else ""
 	for r in rooms.values(): if r.m: battles += 1
-	var ans := await _backend("/internal/presence", {"users": u, "online": on, "battles": battles, "rooms": rooms.size(), "queued": queues["1v1"].size() + queues["2v2"].size() + queues["ffa"].size(), "fps": Engine.get_frames_per_second()})
+	var ans := await _backend("/internal/presence", {"users": u, "online": on, "battles": battles, "rooms": rooms.size(), "queued": queues["1v1"].size() + queues["2v2"].size() + queues["ffa"].size() + queues["ranked"].size(), "fps": Engine.get_frames_per_second()})
 	if ans.has("ok"): maintenance = bool(ans.get("maintenance", false))

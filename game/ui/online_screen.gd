@@ -12,7 +12,8 @@ var my_id := ""
 var friends := []
 var pending_join := ""
 var last_err := ""
-const MODES := ["1v1", "2v2", "ffa"]
+const MODES := ["ranked", "1v1", "2v2", "ffa"]
+var my := {}               # own profile from the server
 
 func _init(m: Node) -> void: main = m
 
@@ -36,18 +37,22 @@ func _draw() -> void:
 		v.add_child(UiKit.spacer()); var l := UiKit.label(T.t("Searching for players: %d in queue") % int(queue.get("n", 1)), 38, UiKit.ACC, true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		var b := UiKit.button(T.t("Cancel"), func(): Net.send({"t": "unqueue"}); queue = {}; _draw(), "danger"); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(b); v.add_child(UiKit.spacer()); return
 	var c := UiKit.hbox(26); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(c); var a := UiKit.vbox(16); a.custom_minimum_size.x = 640; c.add_child(a); var on := Net.state == "online"
-	var p := UiKit.panel(); a.add_child(p); var q := UiKit.vbox(12); p.add_child(q); q.add_child(UiKit.label(T.t("Quick match"), 32, UiKit.ACC, true)); q.add_child(UiKit.cycler(["1 v 1", "2 v 2", T.t("Free-for-all") + " (4)"], mode, func(i): mode = i, 330))
-	var b1 := UiKit.button(T.t("Play"), func(): Net.send({"t": "queue", "mode": MODES[mode]}); queue = {"n": 1}; last_err = ""; _draw(), "primary", 32); b1.disabled = not on; q.add_child(b1)
+	var p := UiKit.panel(); a.add_child(p); var q := UiKit.vbox(12); p.add_child(q); q.add_child(UiKit.label(T.t("Quick match"), 32, UiKit.ACC, true)); q.add_child(UiKit.cycler([T.t("Ranked") + " 1 v 1", "1 v 1", "2 v 2", T.t("Free-for-all") + " (4)"], mode, func(i): mode = i, 330))
+	var b1 := UiKit.button(T.t("Play"), func():
+		if mode == 0 and not Api.signed_in(): main.toast(T.t("Sign in to play ranked"), UiKit.RED); return
+		Net.send({"t": "queue", "mode": MODES[mode]}); queue = {"n": 1}; last_err = ""; _draw(), "primary", 32); b1.disabled = not on; q.add_child(b1)
 	p = UiKit.panel(); a.add_child(p); q = UiKit.vbox(12); p.add_child(q); var b2 := UiKit.button(T.t("Create room"), func(): last_err = ""; Net.send({"t": "create"}), "cyan", 28); b2.disabled = not on; q.add_child(b2)
 	var jh := UiKit.hbox(12); q.add_child(jh); var ce := UiKit.edit(T.t("Room code"), "", false, 260); ce.max_length = 5; jh.add_child(ce); var b3 := UiKit.button(T.t("Join room"), func(): join(ce.text), "normal", 26); b3.disabled = not on; jh.add_child(b3)
 	var r := UiKit.panel(); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(r); q = UiKit.vbox(12); r.add_child(q)
 	if not Api.signed_in(): _login(q)
 	else:
-		var ah := UiKit.hbox(); q.add_child(ah); ah.add_child(UiKit.label(T.t("Signed in as %s") % Save.d.user, 24)); ah.add_child(UiKit.spacer()); ah.add_child(UiKit.button(T.t("Sign out"), func(): await Api.sign_out(); Net.close(); main.go("online"), "ghost", 20)); q.add_child(UiKit.label(T.t("Friends"), 30, UiKit.ACC, true))
+		var ah := UiKit.hbox(); q.add_child(ah); ah.add_child(UiKit.label(T.t("Signed in as %s") % Save.d.user, 24)); ah.add_child(UiKit.spacer()); ah.add_child(UiKit.button(T.t("Sign out"), func(): await Api.sign_out(); Net.close(); main.go("online"), "ghost", 20)); var pr := UiKit.hbox(16); q.add_child(pr); var on_: Dictionary = my.online if my.get("online") is Dictionary else {}
+		pr.add_child(UiKit.label(T.t("Your rating") + ": %d" % int(on_.get("elo", 1000)), 26, UiKit.CYAN, true)); pr.add_child(UiKit.spacer()); pr.add_child(UiKit.button(T.t("Profile"), show_profile.bind(Save.d.user), "normal", 20))
+		q.add_child(UiKit.label(T.t("Friends"), 30, UiKit.ACC, true))
 		var fh := UiKit.hbox(10); q.add_child(fh); var fe := UiKit.edit(T.t("Username")); fh.add_child(fe); fh.add_child(UiKit.button(T.t("Add friend"), func(): var x := await Api.call_api("POST", "/friends", {"username": fe.text.strip_edges()}); main.toast(T.t("Request sent") if x.ok else x.error, UiKit.GREEN if x.ok else UiKit.RED); _load_friends(), "normal", 22))
 		var l := UiKit.vbox(8); q.add_child(UiKit.scroll(l))
 		for f in friends:
-			var fr := UiKit.hbox(10); l.add_child(fr); fr.add_child(UiKit.label(f.username, 23)); var s: String = {"incoming": "wants to be friends", "outgoing": "waiting"}.get(f.status, "in a room" if f.get("room") else ("online" if f.online else "offline")); fr.add_child(UiKit.label(T.t(s), 18, UiKit.GREEN if f.online else UiKit.DIM)); fr.add_child(UiKit.spacer())
+			var fr := UiKit.hbox(10); l.add_child(fr); fr.add_child(UiKit.button(f.username, show_profile.bind(f.username), "ghost", 21)); var s: String = {"incoming": "wants to be friends", "outgoing": "waiting"}.get(f.status, "in a room" if f.get("room") else ("online" if f.online else "offline")); fr.add_child(UiKit.label(T.t(s), 18, UiKit.GREEN if f.online else UiKit.DIM)); fr.add_child(UiKit.spacer())
 			if f.status == "incoming": fr.add_child(UiKit.button(T.t("Accept"), func(): await Api.call_api("POST", "/friends/accept", {"username": f.username}); _load_friends(), "primary", 20))
 			elif f.get("room"): fr.add_child(UiKit.button(T.t("Join"), join.bind(f.room), "cyan", 20))
 			fr.add_child(UiKit.button("✕", func(): await Api.call_api("DELETE", "/friends/" + str(f.username).uri_encode()); _load_friends(), "ghost", 20))
@@ -61,7 +66,24 @@ func _login(q: Control) -> void:
 			else: main.toast(r.error, UiKit.RED), k[2], 24))
 
 func _load_friends() -> void:
+	var p := await Api.call_api("GET", "/me"); if p.ok: my = p.data
 	var r := await Api.call_api("GET", "/friends"); if r.ok: friends = r.data.friends; _draw()
+
+## Public profile of a player: rating, results and the last online battles.
+func show_profile(n: String) -> void:
+	var r := await Api.call_api("GET", "/players/" + n.uri_encode())
+	if not r.ok: main.toast(r.error, UiKit.RED); return
+	var d: Dictionary = r.data; var o: Dictionary = d.online if d.get("online") is Dictionary else {}
+	var v := UiKit.vbox(12); v.custom_minimum_size.x = 760; v.add_child(UiKit.label(d.username, 40, UiKit.ACC, true))
+	var g := UiKit.grid(4, 26); v.add_child(g)
+	for q in [["Ranked", o.get("elo", 1000)], ["Level", d.get("level", 1)], ["Wins", o.get("wins", 0)], ["Losses", o.get("losses", 0)], ["Knockouts", o.get("kos", 0)], ["Best streak", o.get("best_streak", 0)], ["Survival", d.get("best_wave", 0)], ["Endless", d.get("best_endless", 0)]]:
+		var b := UiKit.vbox(0); b.custom_minimum_size.x = 160; g.add_child(b); b.add_child(UiKit.label(T.t(q[0]), 18, UiKit.DIM)); b.add_child(UiKit.label(str(int(q[1])), 28, UiKit.TXT, true))
+	v.add_child(UiKit.label(T.t("Recent online battles"), 24, UiKit.ACC, true)); var l := UiKit.vbox(6); var s := UiKit.scroll(l); s.custom_minimum_size.y = 260; v.add_child(s)
+	if d.get("matches", []).is_empty(): l.add_child(UiKit.label(T.t("No battles yet"), 20, UiKit.DIM))
+	for m in d.get("matches", []):
+		var h := UiKit.hbox(18); l.add_child(h); h.add_child(UiKit.label("✓" if m.won else "✕", 21, UiKit.GREEN if m.won else UiKit.RED)); h.add_child(UiKit.label(str(ArenaDB.ALL[m.arena].name) if ArenaDB.ALL.has(m.arena) else str(m.arena), 20)); h.add_child(UiKit.label(", ".join(m.others), 20, UiKit.DIM)); h.add_child(UiKit.spacer())
+		if m.mode == "ranked": h.add_child(UiKit.label("%+d" % int(m.delta), 21, UiKit.GREEN if m.delta > 0 else UiKit.RED))
+	v.add_child(UiKit.button(T.t("Close"), main.close_dialog, "primary", 24)); main.dialog(v)
 
 func join(code: String) -> void: last_err = ""; Net.send({"t": "join", "code": code.strip_edges().to_upper()})
 
@@ -69,7 +91,7 @@ func _room(v: Control) -> void:
 	var host: bool = room.host == my_id; var c := UiKit.hbox(26); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(c); var a := UiKit.vbox(14); a.custom_minimum_size.x = 620; c.add_child(a)
 	if room.private: a.add_child(UiKit.label(T.t("Share this code with your friends"), 22, UiKit.DIM)); var h := UiKit.hbox(18); a.add_child(h); h.add_child(UiKit.label(room.code, 84, UiKit.ACC, true)); h.add_child(UiKit.button(T.t("Copy"), func(): DisplayServer.clipboard_set(room.code), "normal", 22))
 	if room.private:
-		var ids := ArenaDB.ids(); var names := [T.t("Random")] + ids.map(func(x): return ArenaDB.ALL[x].name)
+		var ids := ArenaDB.open_ids(99, false); var names := [T.t("Random")] + ids.map(func(x): return ArenaDB.ALL[x].name)
 		if host:
 			a.add_child(UiKit.cycler(names, 0 if room.arena == "" else ids.find(room.arena) + 1, func(i): Net.send({"t": "config", "arena": "" if i == 0 else ids[i - 1]}), 380)); a.add_child(UiKit.cycler([T.t("Free-for-all"), T.t("Teams")], 1 if room.teams else 0, func(i): Net.send({"t": "config", "teams": i == 1}), 380)); var bh := UiKit.hbox(10); a.add_child(bh); bh.add_child(UiKit.button(T.t("Add bot"), func(): Net.send({"t": "bots", "d": 1}), "normal", 22)); bh.add_child(UiKit.button(T.t("Remove bot"), func(): Net.send({"t": "bots", "d": -1}), "normal", 22))
 		else: a.add_child(UiKit.label(names[0 if room.arena == "" else ids.find(room.arena) + 1], 26))
@@ -107,6 +129,7 @@ func on_message(m: Dictionary) -> void:
 			else: main.toast(last_err, UiKit.RED)
 		"start":
 			main.start_battle(m.cfg, [[int(m.you), "auto"]], Match.Role.CLIENT)
+		"rating": my["online"] = {"elo": m.elo}; main.toast(T.t("Rating %+d") % int(m.d) + "  →  " + str(int(m.elo)), UiKit.GREEN if int(m.d) >= 0 else UiKit.RED)
 		"end":
 			var me := {}; for p in m.result.players: if int(p.idx) == Net.my_idx: me = p
 			if me.is_empty(): return

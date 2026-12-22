@@ -19,6 +19,14 @@ test('cloud save and boards', async () => {
   assert.equal((await internal('/internal/result', { players: [{ username: 'Ann', won: true, kos: 2, damage: 90.4 }] }, 'wrong')).status, 403); assert.equal((await internal('/internal/result', { players: [{ username: 'Ann', won: true, kos: 2, damage: 90.4 }, { username: 'Bob', won: false, kos: 0, damage: 5 }] })).status, 200);
   assert.deepEqual((await call('GET', '/leaderboard')).d.rows, [{ username: 'Ann', value: 1 }]); assert.equal((await call('GET', '/players/ann')).d.online.kos, 2);
 });
+test('ranked, profiles and edited saves', async () => {
+  const play = (w, l, mode = 'ranked') => internal('/internal/result', { mode, arena: 'castle', players: [{ username: w, won: true, kos: 2, damage: 200 }, { username: l, won: false, kos: 0, damage: 50 }] }).then(r => r.json());
+  const e = await play('Bob', 'Ann'); assert.deepEqual(e.elo, { Bob: [1016, 16], Ann: [984, -16] }); assert.deepEqual((await call('GET', '/leaderboard?board=elo')).d.rows.map(r => r.username), ['Bob', 'Ann']);
+  const p = (await call('GET', '/players/Ann')).d; assert.equal(p.matches[0].delta, -16); assert.deepEqual(p.matches[0].others, ['Bob']); assert.equal(p.online.streak, 0);
+  await play('Bob', 'Ann', '1v1'); assert.equal((await call('GET', '/me', undefined, bob)).d.online.elo, 1016, 'casual leaves the rating alone'); for (let i = 0; i < 8; i++) await play('Bob', 'Ann'); assert.equal((await play('Bob', 'Ann')).elo.Bob[1], 0, 'no farming the same opponent');
+  assert.equal((await call('PUT', '/me/save', { save: { xp: 290000, weapons: ['sword', 'fish'], owned: ['skin:paper'], stats: { best_endless: 44 } } }, ann)).d.level < 25, true, 'impossible growth does not reach the board'); assert.deepEqual((await call('GET', '/leaderboard?board=best_endless')).d.rows, [{ username: 'Ann', value: 44 }]);
+  const v = await (await internal('/internal/verify', { token: ann })).json(); assert.ok(v.username === 'Ann' && v.saved && v.weapons.includes('fish') && v.owned[0] === 'skin:paper'); assert.equal((await (await internal('/internal/verify', { token: 'nope' })).json()).username, '');
+});
 test('friends and presence', async () => {
   assert.equal((await call('POST', '/friends', { username: 'bob' }, ann)).s, 200); assert.equal((await call('GET', '/friends', undefined, bob)).d.friends[0].status, 'incoming'); assert.equal((await call('POST', '/friends/accept', { username: 'Ann' }, bob)).s, 200);
   assert.equal((await call('GET', '/status')).d.game_server, false); assert.equal((await call('GET', '/status')).d.online, null);

@@ -65,10 +65,13 @@ export function createServer(opt = {}) {
   on('GET', '/media', () => ({ media: db.all('SELECT id,kind,title,file FROM media ORDER BY id DESC').map(m => ({ ...m, url: '/media-files/' + m.file })) }));
   on('GET', '/leaderboard', (_q, _p, u) => {
     const b = u.searchParams.get('board') || 'wins';
-    const s = { wins: 'SELECT u.username,o.wins value FROM online o JOIN users u ON u.id=o.user_id WHERE o.wins>0 AND u.banned=0 ORDER BY value DESC,o.losses LIMIT 100', best_wave: 'SELECT u.username,s.best_wave value FROM saves s JOIN users u ON u.id=s.user_id WHERE s.best_wave>0 AND u.banned=0 ORDER BY value DESC LIMIT 100', level: 'SELECT u.username,s.level value FROM saves s JOIN users u ON u.id=s.user_id WHERE s.level>1 AND u.banned=0 ORDER BY value DESC LIMIT 100' }[b];
-    if (!s) throw bad('Unknown board.'); return { board: b, verified: b === 'wins', rows: db.all(s) };
+    const on_ = (c, w, x = '') => `SELECT u.username,o.${c} value FROM online o JOIN users u ON u.id=o.user_id WHERE ${w} AND u.banned=0 ORDER BY value DESC${x} LIMIT 100`, sv = (c, w) => `SELECT u.username,s.${c} value FROM saves s JOIN users u ON u.id=s.user_id WHERE s.${c}>${w} AND u.banned=0 ORDER BY value DESC LIMIT 100`;
+    const s = { wins: on_('wins', 'o.wins>0', ',o.losses'), elo: on_('elo', 'o.ranked>0', ',o.wins DESC'), streak: on_('best_streak', 'o.best_streak>1'), best_wave: sv('best_wave', 0), best_endless: sv('best_endless', 0), level: sv('level', 1) }[b];
+    if (!s) throw bad('Unknown board.'); return { board: b, verified: ['wins', 'elo', 'streak'].includes(b), rows: db.all(s) };
   });
-  on('GET', '/players/:name', (_q, p) => { const u = db.get('SELECT * FROM users WHERE username=? AND banned=0', decodeURIComponent(p.name)); if (!u) throw new Err(404, 'Player not found.'); return { username: u.username, joined: u.created, online: db.get('SELECT wins,losses,kos,damage FROM online WHERE user_id=?', u.id) || null, ...(db.get('SELECT level,best_wave FROM saves WHERE user_id=?', u.id) || {}) }; });
+  const profile = u => ({ username: u.username, joined: u.created, online: db.get('SELECT wins,losses,kos,damage,elo,peak,ranked,streak,best_streak FROM online WHERE user_id=?', u.id) || null, ...(db.get('SELECT level,best_wave,best_endless FROM saves WHERE user_id=?', u.id) || {}),
+    matches: db.all('SELECT m.id,m.mode,m.arena,m.created,p.won,p.kos,p.damage,p.delta FROM match_players p JOIN matches m ON m.id=p.match_id WHERE p.user_id=? ORDER BY m.id DESC LIMIT 15', u.id).map(m => ({ ...m, won: !!m.won, others: db.all('SELECT u.username FROM match_players p JOIN users u ON u.id=p.user_id WHERE p.match_id=? AND p.user_id<>?', m.id, u.id).map(x => x.username) })) });
+  on('GET', '/players/:name', (_q, p) => { const u = db.get('SELECT * FROM users WHERE username=? AND banned=0', decodeURIComponent(p.name)); if (!u) throw new Err(404, 'Player not found.'); return profile(u); });
   on('POST', '/auth/register', async (q, _p, _u, s) => {
     limit(q, 'reg', 8, 36e5); const b = await body(q); if (!validUser(b.username)) throw bad('Username: 3 to 16 letters, digits, _ or -.');
     if (typeof b.password !== 'string' || b.password.length < 8 || b.password.length > 200) throw bad('Password: at least 8 characters.');
@@ -82,14 +85,17 @@ export function createServer(opt = {}) {
     const t = newSession(db, u.id); setCookie(s, t); return { token: t, user: pub(u) };
   });
   on('POST', '/auth/logout', (q, _p, _u, s) => { const t = q.headers.authorization?.slice(7) || cookie(q); if (t && who(q)) db.run('DELETE FROM sessions WHERE hash=?', sha(t)); setCookie(s, ''); return { ok: true }; });
-  on('GET', '/me', q => { const u = need(q); return { user: pub(u), online: db.get('SELECT wins,losses,kos,damage FROM online WHERE user_id=?', u.id) || null, progress: db.get('SELECT level,best_wave,updated FROM saves WHERE user_id=?', u.id) || null }; });
+  on('GET', '/me', q => { const u = need(q); return { user: pub(u), online: profile(u).online, matches: profile(u).matches, progress: db.get('SELECT level,best_wave,best_endless,updated FROM saves WHERE user_id=?', u.id) || null }; });
   on('DELETE', '/me', async (q, _p, _u, s) => { const u = need(q), b = await body(q); if (!await checkPw(String(b.password || ''), u.pass)) throw new Err(403, 'Wrong password.'); db.run('DELETE FROM users WHERE id=?', u.id); setCookie(s, ''); return { ok: true }; });
   on('GET', '/me/save', q => { const u = need(q), r = db.get('SELECT json,updated FROM saves WHERE user_id=?', u.id); return { save: r ? JSON.parse(r.json) : null, updated: r?.updated ?? 0 }; });
   on('PUT', '/me/save', async q => {
     const u = need(q); limit(q, 'save', 60, 6e4); const s = (await body(q)).save; if (!s || typeof s !== 'object' || !Number.isFinite(s.xp)) throw bad('Invalid save.');
-    const xp = Math.max(0, Math.min(s.xp, 3e5)); let l = 1; while (xp >= 30 * l * (l + 3) && l < 99) l++;
-    const w = Math.max(0, Math.min(500, Math.floor(+s.stats?.best_wave || 0)));
-    db.run('INSERT INTO saves VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET json=excluded.json,level=excluded.level,best_wave=max(best_wave,excluded.best_wave),updated=excluded.updated', u.id, JSON.stringify(s), l, w, now()); return { ok: true, level: l };
+    const old = db.get('SELECT * FROM saves WHERE user_id=?', u.id), xp = Math.max(0, Math.min(s.xp, 3e5));
+    // The game runs on the player's own device, so a save can be edited. Boards only follow growth that is possible: a generous amount per hour since the last save.
+    const room = old ? (old.trusted_xp || 0) + 3000 + (now() - old.updated) / 36e5 * 9000 : 3e5, ok = Math.floor(Math.min(xp, room)), odd = xp > room + 2000 ? 1 : 0;
+    let l = 1; while (ok >= 30 * l * (l + 3) && l < 99) l++;
+    const top = (v, m) => Math.max(0, Math.min(m, Math.floor(+v || 0))), w = top(s.stats?.best_wave, 200), e = top(s.stats?.best_endless, 2000);
+    db.run('INSERT INTO saves(user_id,json,level,best_wave,updated,best_endless,trusted_xp,flags) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET json=excluded.json,level=excluded.level,best_wave=max(best_wave,excluded.best_wave),best_endless=max(best_endless,excluded.best_endless),trusted_xp=excluded.trusted_xp,flags=flags+excluded.flags,updated=excluded.updated', u.id, JSON.stringify(s), l, w, now(), e, ok, odd); return { ok: true, level: l };
   });
   on('GET', '/friends', q => { const u = need(q); const on = now() - live.at < 15e3;
     return { friends: db.all('SELECT u.username, f.ok, f.a FROM friends f JOIN users u ON u.id=CASE WHEN f.a=? THEN f.b ELSE f.a END WHERE f.a=? OR f.b=? ORDER BY u.username', u.id, u.id, u.id).map(f => { const k = f.username.toLowerCase(), o = f.ok && on && presence.has(k); return { username: f.username, status: f.ok ? 'friend' : f.a === u.id ? 'outgoing' : 'incoming', online: !!o, room: (o && presence.get(k)) || '' }; }) }; });
@@ -105,7 +111,7 @@ export function createServer(opt = {}) {
   on('POST', '/reports', async q => { limit(q, 'report', 6, 6e5); const b = await body(q); if (!['problem', 'bug', 'player', 'post', 'contact'].includes(b.kind)) throw bad('Pick a type.'); return { ok: true, id: Number(db.run('INSERT INTO reports(kind,contact,body,meta,user_id,created) VALUES(?,?,?,?,?,?)', b.kind, String(b.contact || '').slice(0, 200), str(b.body, 5, 5000, 'Message'), String(b.meta || '').slice(0, 500), who(q)?.id ?? null, now()).lastInsertRowid) }; });
 
   // --- admin -----------------------------------------------------------------------------------------------------
-  on('GET', '/admin/overview', q => { need(q, 'moderator'); const c = s => db.get(s).n; return { status: { ...status(), fps: now() - live.at < 15e3 ? live.fps : null, uptime: Math.floor(process.uptime()), memory: process.memoryUsage().rss }, users: c('SELECT count(*) n FROM users'), week: db.get('SELECT count(*) n FROM users WHERE created>?', now() - 6048e5).n, battles: c('SELECT coalesce(sum(wins),0) n FROM online'), reports: c("SELECT count(*) n FROM reports WHERE status='open'"), threads: c('SELECT count(*) n FROM threads'), downloads: db.all('SELECT platform,version,downloads FROM releases ORDER BY id DESC LIMIT 20'), hits: db.all('SELECT day,sum(n) n FROM hits GROUP BY day ORDER BY day DESC LIMIT 30'), pages: db.all('SELECT path,sum(n) n FROM hits GROUP BY path ORDER BY n DESC LIMIT 15'), audit: db.all('SELECT who,action,created FROM audit ORDER BY id DESC LIMIT 40') }; });
+  on('GET', '/admin/overview', q => { need(q, 'moderator'); const c = s => db.get(s).n; return { status: { ...status(), fps: now() - live.at < 15e3 ? live.fps : null, uptime: Math.floor(process.uptime()), memory: process.memoryUsage().rss }, users: c('SELECT count(*) n FROM users'), week: db.get('SELECT count(*) n FROM users WHERE created>?', now() - 6048e5).n, battles: c('SELECT count(*) n FROM matches'), reports: c("SELECT count(*) n FROM reports WHERE status='open'"), threads: c('SELECT count(*) n FROM threads'), downloads: db.all('SELECT platform,version,downloads FROM releases ORDER BY id DESC LIMIT 20'), hits: db.all('SELECT day,sum(n) n FROM hits GROUP BY day ORDER BY day DESC LIMIT 30'), pages: db.all('SELECT path,sum(n) n FROM hits GROUP BY path ORDER BY n DESC LIMIT 15'), audit: db.all('SELECT who,action,created FROM audit ORDER BY id DESC LIMIT 40') }; });
   on('GET', '/admin/releases', q => { need(q, 'editor'); return { releases: db.all('SELECT * FROM releases ORDER BY id DESC').map(r => ({ ...rel(r), published: r.published, downloads: r.downloads, ready: !!(r.url || r.size) })) }; });
   on('POST', '/admin/releases', async q => { const u = need(q, 'admin'), b = await body(q); if (!EXT[b.platform]) throw bad('Unknown platform.'); if (!/^\d+\.\d+\.\d+$/.test(b.version)) throw bad('Version: use 1.2.3.'); if (!Number.isInteger(b.version_code) || b.version_code < 1) throw bad('Build number must be a whole number.');
     if (b.url && !/^https:\/\//.test(b.url)) throw bad('The link must start with https://.'); if (b.url && !/^[0-9a-f]{64}$/.test(b.sha256 || '')) throw bad('An external link needs its SHA-256 checksum.');
@@ -132,11 +138,28 @@ export function createServer(opt = {}) {
   on('PUT', '/admin/config', async q => { const u = need(q, 'admin'), b = await body(q); for (const k of ['announcement', 'maintenance']) if (b[k] !== undefined) db.run('INSERT INTO config VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, String(b[k]).slice(0, 300)); log(u, 'changed game configuration'); return { ok: true }; });
 
   // --- game server callbacks (shared secret) ---------------------------------------------------------------------
+  // Only the game server can report a battle. Ranked battles move the Elo rating of both players; the same two players count at most six times a day.
+  function result(b) {
+    const seen = new Set(), ps = (b.players || []).slice(0, 4).map(r => ({ r, u: db.get('SELECT id,username FROM users WHERE username=?', String(r.username)) })).filter(x => x.u && !seen.has(x.u.id) && seen.add(x.u.id)); if (!ps.length) return { ok: true, elo: {} };
+    return db.tx(() => {
+      const elo = {}, delta = new Map(); for (const { u } of ps) db.run('INSERT OR IGNORE INTO online(user_id) VALUES(?)', u.id);
+      const id = db.run('INSERT INTO matches(mode,arena,created) VALUES(?,?,?)', String(b.mode || '').slice(0, 12), String(b.arena || '').slice(0, 24), now()).lastInsertRowid;
+      if (b.mode === 'ranked' && ps.length === 2 && ps[0].r.won !== ps[1].r.won) {
+        const n = db.get("SELECT count(*) n FROM matches m JOIN match_players x ON x.match_id=m.id AND x.user_id=? JOIN match_players y ON y.match_id=m.id AND y.user_id=? WHERE m.mode='ranked' AND m.created>?", ps[0].u.id, ps[1].u.id, now() - 864e5).n;
+        if (n < 6) { const [w, l] = ps[0].r.won ? ps : [ps[1], ps[0]], e = x => db.get('SELECT elo FROM online WHERE user_id=?', x.u.id).elo, d = Math.max(1, Math.round(32 / (1 + 10 ** ((e(w) - e(l)) / 400)))); delta.set(w.u.id, d); delta.set(l.u.id, -Math.min(d, e(l) - 100)); }
+      }
+      for (const { r, u } of ps) { const won = r.won ? 1 : 0, d = delta.get(u.id) || 0, kos = Math.max(0, Math.min(200, r.kos | 0)), dmg = Math.max(0, Math.min(1e5, Math.round(+r.damage || 0)));
+        db.run('UPDATE online SET wins=wins+?,losses=losses+?,kos=kos+?,damage=damage+?,elo=elo+?,peak=max(peak,elo+?),ranked=ranked+?,streak=CASE WHEN ? THEN streak+1 ELSE 0 END,best_streak=max(best_streak,CASE WHEN ? THEN streak+1 ELSE 0 END) WHERE user_id=?', won, 1 - won, kos, dmg, d, d, b.mode === 'ranked' ? 1 : 0, won, won, u.id);
+        db.run('INSERT INTO match_players VALUES(?,?,?,?,?,?)', id, u.id, won, kos, dmg, d); elo[u.username] = [db.get('SELECT elo FROM online WHERE user_id=?', u.id).elo, d]; }
+      return { ok: true, elo };
+    });
+  }
   async function internal(q, p) {
     if (!safeEq(q.headers['x-internal-key'], key)) throw new Err(403, 'Forbidden'); const b = await body(q, 256e3);
-    if (p === '/internal/verify') { const u = userByToken(db, b.token); return { username: u?.username || '' }; }
+    if (p === '/internal/verify') { const u = userByToken(db, b.token); if (!u) return { username: '' };
+      const r = db.get('SELECT json,level FROM saves WHERE user_id=?', u.id), v = r ? JSON.parse(r.json) : null; return { username: u.username, elo: db.get('SELECT elo FROM online WHERE user_id=?', u.id)?.elo ?? 1000, level: r?.level ?? 1, saved: !!v, weapons: Array.isArray(v?.weapons) ? v.weapons.slice(0, 80).map(String) : [], owned: Array.isArray(v?.owned) ? v.owned.slice(0, 200).map(String) : [] }; }
     if (p === '/internal/presence') { live = { at: now(), online: b.online | 0, battles: b.battles | 0, queued: b.queued | 0, fps: b.fps | 0 }; presence.clear(); for (const k in b.users) presence.set(k.toLowerCase(), b.users[k]); return { ok: true, maintenance: cfg().maintenance === '1' }; }
-    if (p === '/internal/result') { for (const r of (b.players || []).slice(0, 4)) { const u = db.get('SELECT id FROM users WHERE username=?', String(r.username)); if (u) db.run('INSERT INTO online VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET wins=wins+excluded.wins,losses=losses+excluded.losses,kos=kos+excluded.kos,damage=damage+excluded.damage', u.id, r.won ? 1 : 0, r.won ? 0 : 1, r.kos | 0, Math.round(r.damage) | 0); } return { ok: true }; }
+    if (p === '/internal/result') return result(b);
     throw new Err(404, 'Not found');
   }
 
