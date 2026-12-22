@@ -27,7 +27,7 @@ I=$(adb install -r "$APK" 2>&1); echo "$I" | grep -q Success; ok $? "install"; e
 adb shell am start -W -n $P/com.godot.game.GodotApp | grep -E 'TotalTime|Status' | tee -a "$R"
 for i in $(seq 90); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done
 adb logcat -d | grep -q "sm: menu ready"; ok $? "launch reaches the menu"
-[ $FAIL = 0 ] || { adb logcat -d -b all | grep -E "am_proc|am_kill|has died|Zygote.*exited|lmkd|killinfo|sm: |Displayed" | grep -vE "gms|adservices" | tail -40 | cut -c1-220; adb shell su 0 dmesg 2>/dev/null | grep -iE "oom|out of memory|killed process|sig(nal)? ?9" | tail -8 | cut -c1-220; adb shell cat /proc/meminfo | head -3; } | tee -a "$R"
+[ $FAIL = 0 ] || { adb logcat -d -b all | grep -E "am_proc|am_kill|has died|Zygote.*exited|lmkd|killinfo|sm: |Displayed" | grep -vE "gms|adservices" | tail -40 | cut -c1-220; adb shell su 0 dmesg 2>/dev/null | grep -iE "oom|out of memory|killed process|sig(nal)? ?9" | tail -8 | cut -c1-220; adb shell cat /proc/meminfo | head -3; D=$(adb logcat -d -b events | grep am_proc_died | grep -m1 "$P" | sed -E 's/.*\[0,([0-9]+),.*/\1/'); echo "log of the process that died: $D"; adb logcat -d -b all | grep -E "[( ]$D[) ]|[ ,]$D[ ,]" | tail -45 | cut -c1-200; } | tee -a "$R"
 front() { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$P"; }
 for i in 1 2 3; do sleep 4; front && break; echo "note: another window was in front, starting again" | tee -a "$R"; adb shell am start -n $P/com.godot.game.GodotApp >/dev/null; done
 for i in 1 2 3 4 5 6; do sleep 3; shot 1-first-start; size 1-first-start; [ "$W" -gt "$H" ] && break; done; [ "$W" -gt "$H" ]; ok $? "landscape ${W}x${H}"

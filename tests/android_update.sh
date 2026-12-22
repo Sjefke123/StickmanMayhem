@@ -7,7 +7,7 @@ ok() { if [ "$1" = 0 ]; then echo "ok    $2" | tee -a "$R"; else echo "FAIL  $2"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; python3 -c "from PIL import Image; i=Image.open('$OUT/$1.png').convert('RGB'); i.thumbnail((640,640)); i.save('$OUT/$1.jpg',quality=45)"; }
 log() { for _ in $(seq "$2"); do adb logcat -d | grep -q "$1" && return 0; sleep 2; done; return 1; }
 tapon() { # taps the first button on the screen whose text matches
-  for _ in $(seq 15); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$OUT/u.xml"
+  for _ in $(seq "${2:-15}"); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$OUT/u.xml"
     xy=$(python3 - "$OUT/u.xml" "$1" <<'PY'
 import re,sys
 for n in re.findall(r'<node [^>]*>',open(sys.argv[1],errors='replace').read()):
@@ -36,17 +36,20 @@ log "sm: update offered 9.9.9" 90; ok $? "the new version is offered in the game
 adb shell input tap 995 534; log "sm: update checked 9.9.9" 60; ok $? "OK downloads and checks the file"
 log "sm: installer opened" 5; sleep 6; shot 2-android-asks
 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a "$R" | grep -qiE "packageinstaller|settings|android/"; ok $? "Android asks, no browser"
-tapon "Settings"; ok $? "Android asks for permission the first time"; sleep 4; tapon "Allow from this source"; sleep 2; shot 3-allow; adb shell input keyevent KEYCODE_BACK; sleep 5
+tapon "Settings"; ok $? "Android asks for permission the first time"; sleep 4; shot 3-allow; tapon "Allow from this source"; sleep 8; shot 4-allowed
+# What comes next differs: newer versions ask right away, older ones after going back, and some close the game or return to it.
 on() { adb shell dumpsys window | grep mCurrentFocus | grep -q "$1"; }
-if on packageinstaller; then echo "      the installer went on by itself" | tee -a "$R"
-elif on "$P"; then shot 3b-back-in-game; adb shell input tap 995 562; ok $? "back in the game, Install is one tap"; sleep 6
-else # Android closed the game
-  adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: update offered 9.9.9" 60; sleep 5; adb shell input tap 995 534
-  log "sm: update was already downloaded" 15; ok $? "Android closed the game; after reopening nothing is downloaded again"; sleep 6
-fi; shot 4-confirm
-tapon "Update|Install"; ok $? "Android's update button"
-for _ in $(seq 40); do T1=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime | tr -d '\r'); [ "$T0" != "$T1" ] && break; sleep 2; done; [ "$T0" != "$T1" ]; ok $? "Android installed the new version"; shot 5-installed
-adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: menu ready" 60; ok $? "the new version starts"; sleep 3; shot 6-new-version
+DONE=1
+for try in 1 2 3 4; do
+  tapon "Update|Install" 4 && { DONE=0; echo "      confirmed at step $try" | tee -a "$R"; break; }
+  if on "$P/"; then adb shell input tap 995 572 # the Install button in the game
+  elif on packageinstaller || on settings; then adb shell input keyevent KEYCODE_BACK
+  else adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: update offered 9.9.9" 60; sleep 5; adb shell input tap 995 534; log "sm: update was already downloaded" 15; ok $? "after reopening nothing is downloaded again"; fi
+  sleep 6; shot 5-step-$try
+done
+ok $DONE "Android's update button"
+for _ in $(seq 40); do T1=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime | tr -d '\r'); [ "$T0" != "$T1" ] && break; sleep 2; done; [ "$T0" != "$T1" ]; ok $? "Android installed the new version"; shot 6-installed
+adb shell am force-stop $P; adb logcat -c; adb shell am start -W -n $A >/dev/null; log "sm: menu ready" 60; ok $? "the new version starts"; sleep 3; shot 7-new-version
 adb shell run-as $P cat files/save.json | grep -q Keeper; ok $? "progress is kept"
 adb logcat -d > "$OUT/log.txt"; ! grep -E "FATAL EXCEPTION.*$P|SCRIPT ERROR" "$OUT/log.txt"; ok $? "no errors in the log"
 exit $FAIL
