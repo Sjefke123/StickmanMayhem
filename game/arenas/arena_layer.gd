@@ -254,10 +254,10 @@ func _dynamic() -> void:
 			"lava":
 				var y := arena.lava_y(h)
 				var p := PackedVector2Array(); var cols := PackedColorArray()
-				for i in 57: p.append(Vector2(h.x + i * h.w / 56.0, y + sin(i * .9 + t * 2.2) * 7)); cols.append(Color("ffcf4a"))
-				p.append(Vector2(h.x + h.w, y + 60)); cols.append(Color("ff5a1f")); p.append(Vector2(h.x, y + 60)); cols.append(Color("ff5a1f"))
+				for i in 57: p.append(Vector2(h.x * 1.8 + i * h.w * 1.8 / 56.0, y + sin(i * .9 + t * 2.2) * 7)); cols.append(Color("ffcf4a"))
+				p.append(Vector2((h.x + h.w) * 1.8, y + 60)); cols.append(Color("ff5a1f")); p.append(Vector2(h.x * 1.8, y + 60)); cols.append(Color("ff5a1f"))
 				draw_polygon(p, cols)
-				draw_rect(Rect2(h.x, y + 58, h.w, 900), Color("e0400f"))
+				draw_rect(Rect2(h.x * 1.8, y + 58, h.w * 1.8, 1400), Color("e0400f"))
 				for i in 12:
 					var f := fposmod(t * .5 + i * .37, 1.0)
 					draw_circle(Vector2(-700 + i * 127, y + 14 - f * 26), 9 * (1 - f), Color("fff0a0"))

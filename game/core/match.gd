@@ -353,8 +353,9 @@ func _tick_projectiles(dt: float) -> void:
 		q.age += dt
 		q.prev = q.pos
 		var own := fighter_by(q.owner_idx)
-		if q.stuck_to:
-			if is_instance_valid(q.stuck_to): q.pos = (q.stuck_to as Node2D).position + q.stuck_off.rotated((q.stuck_to as Node2D).rotation)
+		if q.stuck_to != null and not is_instance_valid(q.stuck_to): q.stuck_to = null
+		if q.stuck_to != null:
+			q.pos = (q.stuck_to as Node2D).position + q.stuck_off.rotated((q.stuck_to as Node2D).rotation)
 		else:
 			q.vel.y += k.grav * dt
 			if k.has("returns") and q.age > 0.45 and own:
@@ -380,7 +381,7 @@ func _tick_projectiles(dt: float) -> void:
 				var d: Vector2 = q.pos - f.center()
 				if d.length() < k.pull: f.push(d.normalized() * 3000.0 * (1.0 - d.length() / k.pull * 0.5))
 			for pr in props: if pr.hp > 0 and pr.body.position.distance_to(q.pos) < k.pull: pr.body.linear_velocity += (q.pos - pr.body.position).normalized() * 40.0
-		if state == "fight" and not q.dead and not (q.stuck_to is Node and q.kind == "sticky"):
+		if state == "fight" and not q.dead and q.stuck_to == null:
 			for f in fighters:
 				if f.dead or q.hits.has(f.idx) or (own and not hostile(own, f)) or (own == null and q.team == f.team): continue
 				var h: Array = f.hit_info(q.prev, q.pos)

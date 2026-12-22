@@ -99,6 +99,7 @@ static func draw(c: CanvasItem, pose: PackedVector3Array, cos: Dictionary, s: fl
 			var a := t * 5 + i * TAU / 3; _star(c, head + Vector2(cos(a) * 24, -24 + sin(a) * 7) * s, 6 * s, Color("ffc400"))
 
 static func _star(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	if r < 1.2: return
 	var q := PackedVector2Array()
 	for i in 10: q.append(p + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * .45))
 	c.draw_colored_polygon(q, col)
@@ -121,7 +122,9 @@ static func _detail(c: CanvasItem, pose: PackedVector3Array, l: Array, s: float,
 static func _cape(c: CanvasItem, a: Vector2, b: Vector2, dir: float, s: float, t: float, col: Color, vx: float) -> void:
 	var sway := clampf(absf(vx) / 430.0, 0, 1) * 34 + sin(t * 5) * 5
 	var e := b + Vector2(-dir * (18 + sway), 34 - sway * .5) * s
-	c.draw_colored_polygon(PackedVector2Array([a + Vector2(-8, 2) * s, a + Vector2(8, 2) * s, e + Vector2(14 * dir, 0) * s, e + Vector2(-8 * dir, 3 + sin(t * 7) * 4) * s]), col.darkened(.35).lerp(Color("8a1f3d"), .5))
+	var q := PackedVector2Array([a + Vector2(-8, 2) * s, a + Vector2(8, 2) * s, e + Vector2(14 * dir, 0) * s, e + Vector2(-8 * dir, 3 + sin(t * 7) * 4) * s])
+	var k := col.darkened(.35).lerp(Color("8a1f3d"), .5)
+	c.draw_primitive(q, PackedColorArray([k, k, k, k]), PackedVector2Array())
 
 static func _face(c: CanvasItem, cos: Dictionary, skin: String, o: Dictionary, t: float) -> void:
 	var k := INK if skin != "outline" else Color.WHITE
