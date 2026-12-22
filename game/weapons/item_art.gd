@@ -6,7 +6,7 @@ const ART := {
 	"sword": Rect2(-25, -20, 96, 42),
 	"dagger": Rect2(-23, -17, 65, 37),
 	"katana": Rect2(-27, -18, 110, 36),
-	"axe": Rect2(-18, -38, 89, 60),
+	"axe": Rect2(-18, -19, 89, 61),
 	"scythe": Rect2(-30, -13, 123, 84),
 	"hammer": Rect2(-18, -32, 96, 67),
 	"mace": Rect2(-18, -30, 92, 62),
