@@ -18,6 +18,8 @@ lit() { python3 -c "
 import sys
 from PIL import Image; i=Image.open('$OUT/$1.png').convert('L'); h=i.histogram(); sys.exit(0 if sum(h[40:])>i.width*i.height*.02 else 1)"; }     # not a black screen
 shown() { for _ in $(seq 20); do shot "$1"; lit "$1" && return 0; sleep 3; done; return 1; }
+# The slow emulator shows "Pixel Launcher is not responding" on top of the game. Hide such windows; our own freezes are checked in the log below.
+adb shell settings put global hide_error_dialogs 1; adb logcat -G 8M
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 720x1600; adb shell wm density 280; sleep 10; adb shell input keyevent KEYCODE_HOME; sleep 5; adb logcat -c
 echo "device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')" | tee -a "$R"
@@ -46,6 +48,8 @@ adb logcat -d | grep -q "sm: save loaded runs=[2-9]"; ok $? "progress is still t
 for s in 1080x2400 1440x3120 1200x1920; do adb shell wm size $s; sleep 5; shot "size-$s"; alive; ok $? "screen size $s"; done; adb shell wm size reset
 adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:" | head -1 | tee -a "$R"
 adb logcat -d > "$OUT/logcat.txt"; ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" "$OUT/logcat.txt" "$OUT/logcat1.txt"; ok $? "no crashes or script errors in the log"
+! grep -E "ANR in $P" "$OUT/logcat.txt" "$OUT/logcat1.txt"; ok $? "the game never froze"
+grep -hE "ANR in|lowmemorykiller|lmkd|Fatal signal|>>> .* <<<|backtrace|  #[0-9]+ pc|has died|Killing [0-9]+:|Force finishing|WIN DEATH|sm: " "$OUT/logcat1.txt" | grep -vE "adservices|gms" | tail -70 > "$OUT/why.txt"; adb shell dumpsys activity exit-info $P 2>/dev/null | grep -E "reason=|description=|timestamp=" | head -20 >> "$OUT/why.txt"
 for f in "$OUT"/*.png; do python3 -c "
 import sys
 try:
