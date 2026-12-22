@@ -20,9 +20,11 @@ tools/build.sh
 node tools/release_manifest.js && node website/src/build.js
 ```
 
-4. Draai de tests: `tests/run_game_tests.sh`, `node --test tests/backend.test.js`, `node tests/online_test.js`, `node tests/site_test.mjs`.
+4. Draai de tests: `tests/run_game_tests.sh`, `node --test tests/backend.test.js`, `node tests/online_test.js`, `node tests/site_test.mjs`, `tests/update_test.py`.
 5. Commit en push.
-6. Publiceer: draai **Publish website** op GitHub, of upload de APK in de beheeromgeving. Spelers met een oudere versie krijgen daarna een melding in het spel.
+6. Publiceer: draai **Publish website** op GitHub, of upload de APK in de beheeromgeving. Spelers met een oudere versie krijgen daarna in het spel een scherm met **Overslaan** en **OK**. OK downloadt en installeert de update.
+
+Het spel controleert het bestand met de SHA-256 uit `website/data/releases.json`. De AAB voor Google Play werkt zichzelf niet bij, want dat doet de Play Store.
 
 ## Google Play
 

@@ -38,7 +38,10 @@ func _go() -> void:
 	var looks := [["brawler", {"color": 0, "hat": "headband"}, "sword", "flex"], ["raider", {"color": 1, "hat": "viking", "acc": "cape"}, "axe", "idle"], ["wizard", {"color": 5, "hat": "wizard", "acc": "scarf"}, "blackhole", "idle"], ["pirate", {"color": 6, "hat": "pirate", "skin": "stripes"}, "katana", "idle"], ["king", {"color": 2, "hat": "crown", "acc": "cape"}, "hammer", "cheer"], ["robot", {"color": 3, "skin": "robot", "eyes": "visor", "hat": "none", "acc": "backpack"}, "blaster", "idle"], ["bones", {"color": 6, "skin": "skeleton", "hat": "none"}, "scythe", "idle"], ["dancer", {"color": 7, "hat": "cap", "eyes": "wide"}, "fists", "dance"]]
 	for l in looks: await _char(vp, p, "c_" + l[0], l[1], l[2] if WeaponDB.ALL.has(l[2]) else "sword", l[3])
 	for b in BossBrain.normal(): var q: Dictionary = BossBrain.BOSSES[b]; await _char(vp, p, "b_" + b, q.cos, q.weapon, "idle"); data.bosses.append({"id": b, "name": q.name, "title": q.title, "arena": q.arena, "hp": q.hp, "weapon": WeaponDB.get_w(q.weapon).name})
-	for ar in ArenaDB.ids(): var q := ArenaDB.get_a(ar); data.arenas.append({"id": ar, "name": q.name, "blurb": q.blurb, "nl": nl.get(q.blurb, q.blurb), "level": q.get("level", 1), "falls": q.has("collapse"), "gravity": q.gravity, "hazards": q.hazards.map(func(h): return h.t), "sky": q.sky, "trim": q.trim})
+	for ar in ArenaDB.ids():
+		var q := ArenaDB.get_a(ar)
+		if q.has("secret"): continue
+		data.arenas.append({"id": ar, "name": q.name, "blurb": q.blurb, "nl": nl.get(q.blurb, q.blurb), "level": q.get("level", 1), "falls": q.has("collapse"), "gravity": q.gravity, "hazards": q.hazards.map(func(h): return h.t), "sky": q.sky, "trim": q.trim})
 	for s in CosmeticDB.SLOTS: data.cosmetics[s] = CosmeticDB.SLOTS[s].size()
 	data.cosmetics.color = CosmeticDB.COLORS.size(); data.cosmetics.style = CosmeticDB.STYLES.size()
 	var f := FileAccess.open("user://media/game.json", FileAccess.WRITE); f.store_string(JSON.stringify(data, " ")); f.close(); print("media done"); get_tree().quit()

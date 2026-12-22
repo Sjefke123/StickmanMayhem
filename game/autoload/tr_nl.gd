@@ -345,6 +345,41 @@ Profile|Profiel
 Recent online battles|Laatste online gevechten
 Sign in to play ranked|Log in om gerangschikt te spelen
 Rating %+d|Rating %+d
+Slot %d|Slot %d
+Skip|Overslaan
+Install|Installeren
+Try again|Opnieuw
+Check for updates|Zoek naar updates
+You have the newest version.|Je hebt de nieuwste versie.
+The new version is %d MB. Your progress stays saved.|De nieuwe versie is %d MB. Je voortgang blijft bewaard.
+Downloading: %d%%|Downloaden: %d%%
+Ready. The game restarts.|Klaar. Het spel start opnieuw.
+Ready. Android asks if you want to install it. The first time you may have to allow this game to install updates.|Klaar. Android vraagt of je wilt installeren. De eerste keer moet je dit spel misschien toestaan om updates te installeren.
+The download failed. Check your connection and try again.|De download is mislukt. Controleer je verbinding en probeer het opnieuw.
+The file is damaged, so it was not installed. Try again.|Het bestand is beschadigd en is niet geïnstalleerd. Probeer het opnieuw.
+This update cannot be checked, so it was not installed.|Deze update kan niet worden gecontroleerd en is niet geïnstalleerd.
+Android could not open the installer.|Android kon het installatiescherm niet openen.
+The game may not write in its own folder. Move it to another folder and try again.|Het spel mag niet in zijn eigen map schrijven. Zet het in een andere map en probeer het opnieuw.
+There is not enough free space.|Er is niet genoeg vrije ruimte.
+Cape|Cape
+Ring|Ring
+Medic|Dokter
+Runner|Renner
+Room not found. Check the code.|Kamer niet gevonden. Controleer de code.
+That battle has already started.|Dat gevecht is al begonnen.
+That room is full.|Die kamer is vol.
+The server is full. Try again in a few minutes.|De server is vol. Probeer het over een paar minuten opnieuw.
+Online battles are paused for maintenance. Try again later.|Online gevechten staan stil voor onderhoud. Probeer het later opnieuw.
+Player not found.|Speler niet gevonden.
+No request from that player.|Geen verzoek van die speler.
+You cannot add yourself.|Je kunt jezelf niet toevoegen.
+Password: at least 8 characters.|Wachtwoord: minstens 8 tekens.
+Username: 3 to 16 letters, digits, _ or -.|Gebruikersnaam: 3 tot 16 letters, cijfers, _ of -.
+That username is taken.|Die naam is al bezet.
+Wrong username or password.|Verkeerde naam of verkeerd wachtwoord.
+This account is blocked.|Dit account is geblokkeerd.
+Sign in first.|Log eerst in.
+Too many requests. Wait a moment and try again.|Te veel verzoeken. Wacht even en probeer het opnieuw.
 """
 static func table() -> Dictionary:
 	var d := {}

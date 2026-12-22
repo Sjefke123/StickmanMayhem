@@ -7,6 +7,7 @@ var website := ""      # official site; also used for update notices when there 
 var built_in := ""
 var _save_timer: Timer
 var _saving := false
+var last_check_ok := false     # the last update check got an answer
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -42,7 +43,7 @@ func call_api(method: String, path: String, body = null) -> Dictionary:
 	var j = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8()) if r[1] != 0 else null
 	var data: Dictionary = j if j is Dictionary else {}
 	if r[1] == 401 and signed_in() and not path.begins_with("/auth/"): Save.d.token = ""; Save.d.user = ""; auth_changed.emit()
-	return {"ok": r[1] >= 200 and r[1] < 300, "code": r[1], "data": data, "error": str(data.get("error", Tr.t("no_connection")))}
+	return {"ok": r[1] >= 200 and r[1] < 300, "code": r[1], "data": data, "error": Tr.t(str(data.get("error", "no_connection")))}
 
 func sign_in(user: String, pw: String, create := false) -> Dictionary:
 	var r := await call_api("POST", "/auth/register" if create else "/auth/login", {"username": user, "password": pw})
@@ -68,7 +69,8 @@ func _push_now() -> void:
 
 ## Newer release than this build, or {}.
 func check_update() -> Dictionary:
-	if OS.has_feature("web"): return {}
+	last_check_ok = false
+	if not Updater.possible(): return {}
 	var plat := "windows" if OS.has_feature("windows") else ("linux" if OS.has_feature("linux") else "android")
 	if not configured():
 		if website == "": return {}
@@ -77,12 +79,11 @@ func check_update() -> Dictionary:
 		h.queue_free()
 		var j = JSON.parse_string(got[3].get_string_from_utf8()) if got[1] == 200 else null
 		if j is Dictionary and j.get("releases") is Array:
+			last_check_ok = true
 			for q in j.releases:
 				if q is Dictionary and q.get("platform") == plat and int(q.get("version_code", 0)) > App.VERSION_CODE: return q
 		return {}
 	var r := await call_api("GET", "/release/latest?platform=" + plat)
+	last_check_ok = r.ok
 	if r.ok and r.data.get("release") is Dictionary and int(r.data.release.version_code) > App.VERSION_CODE: return r.data.release
 	return {}
-
-func download_page() -> String:
-	return (base if configured() else website) + "/download.html"

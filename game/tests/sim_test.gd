@@ -291,7 +291,13 @@ func rules() -> void:
 		if ms.values().all(func(q): return q.finished): break
 	for k in ms:
 		check(ms[k].finished and sane(ms[k]), "rule %s finishes" % k)
-	print("  events seen ", seen.keys()); check(seen.size() > 0, "chaos events")
+	# a one-round battle can be over before the first event, so this one lasts as long as it needs
+	var long := mk({"arena": "classic", "rounds": 9, "mods": ["chaos"], "fighters": [bot(0), bot(1), bot(2)]})
+	for i in 60 * 60:
+		await physics_frame
+		for e in long.events: if e[0] == "event": seen[e[3].get("n", "")] = 1
+		long.events.clear()
+	print("  events seen ", seen.keys()); check(seen.size() > 1, "chaos events")
 	var m := await duel(500, ["sword", "bow"], ["sword", "bow"], {}); for e in Match.EVENTS: m.start_event(e); await frames(30)
 	await frames(500); check(sane(m) and absf(m.arena.data.gravity - 1700.0) < 1.0, "events end and gravity returns")
 

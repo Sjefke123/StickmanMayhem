@@ -1,8 +1,9 @@
 {
- "achievements": 16,
+ "achievements": 30,
  "arenas": [
   {
    "blurb": "Lava rises, geysers launch. Keep climbing.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "lava",
@@ -10,7 +11,9 @@
     "geyser"
    ],
    "id": "volcano",
+   "level": 1,
    "name": "Cinder Crater",
+   "nl": "De lava stijgt, geisers spuiten. Blijf klimmen.",
    "sky": [
     "2a0a12",
     "c4401a"
@@ -19,6 +22,7 @@
   },
   {
    "blurb": "Bouncy mushrooms, a swinging log and hidden spikes.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "spikes",
@@ -27,7 +31,9 @@
     "pendulum"
    ],
    "id": "jungle",
+   "level": 1,
    "name": "Tangle Temple",
+   "nl": "Verende paddenstoelen, een zwaaiende stam en verborgen stekels.",
    "sky": [
     "0d3b3a",
     "9ad06a"
@@ -36,13 +42,16 @@
   },
   {
    "blurb": "The deck rolls and cannonballs fly.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "tilt",
     "cannon"
    ],
    "id": "pirate",
+   "level": 1,
    "name": "The Rusty Kraken",
+   "nl": "Het dek rolt en de kanonskogels vliegen.",
    "sky": [
     "0f1e4a",
     "e98a5b"
@@ -51,12 +60,15 @@
   },
   {
    "blurb": "Slippery ice under, sharp icicles above.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "falling"
    ],
    "id": "frozen",
+   "level": 1,
    "name": "Frostfang Peak",
+   "nl": "Glad ijs onder je, scherpe ijspegels boven je.",
    "sky": [
     "0b2148",
     "9fd8ef"
@@ -65,13 +77,16 @@
   },
   {
    "blurb": "Low gravity and lasers. Do not drift off.",
+   "falls": false,
    "gravity": 780.0,
    "hazards": [
     "laser",
     "laser"
    ],
    "id": "space",
+   "level": 1,
    "name": "Orbit Nine",
+   "nl": "Weinig zwaartekracht en lasers. Zweef niet weg.",
    "sky": [
     "05060f",
     "1b1440"
@@ -80,6 +95,7 @@
   },
   {
    "blurb": "Swinging axes guard the great hall.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "pendulum",
@@ -87,7 +103,9 @@
     "spikes"
    ],
    "id": "castle",
+   "level": 1,
    "name": "Ironkeep",
+   "nl": "Zwaaiende bijlen bewaken de grote zaal.",
    "sky": [
     "1c1a2e",
     "6b5a7a"
@@ -96,13 +114,16 @@
   },
   {
    "blurb": "Gusts of wind and a very long way down.",
+   "falls": false,
    "gravity": 1500.0,
    "hazards": [
     "wind",
     "bounce"
    ],
    "id": "islands",
+   "level": 1,
    "name": "Skydrift Isles",
+   "nl": "Windvlagen en heel ver naar beneden.",
    "sky": [
     "2a6fd6",
     "c9efff"
@@ -111,6 +132,7 @@
   },
   {
    "blurb": "Electric floors, saw blades and conveyor belts.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "electric",
@@ -119,7 +141,9 @@
     "saw"
    ],
    "id": "lab",
+   "level": 1,
    "name": "Sublevel 13",
+   "nl": "Vloeren onder stroom, zaagbladen en lopende banden.",
    "sky": [
     "0a1a1c",
     "17464a"
@@ -128,13 +152,16 @@
   },
   {
    "blurb": "Platforms fade and restless ghosts wander.",
+   "falls": false,
    "gravity": 1600.0,
    "hazards": [
     "ghost",
     "ghost"
    ],
    "id": "haunted",
+   "level": 1,
    "name": "Hollow Manor",
+   "nl": "Platforms vervagen en rusteloze spoken dwalen rond.",
    "sky": [
     "0c0a1e",
     "3e2a5c"
@@ -143,6 +170,7 @@
   },
   {
    "blurb": "Sandstorms push, quicksand holds.",
+   "falls": false,
    "gravity": 1700.0,
    "hazards": [
     "quicksand",
@@ -150,12 +178,125 @@
     "falling"
    ],
    "id": "desert",
+   "level": 1,
    "name": "Scarab Sands",
+   "nl": "Zandstormen duwen, drijfzand houdt je vast.",
    "sky": [
     "d9743a",
     "ffe2a0"
    ],
    "trim": "f4cf83"
+  },
+  {
+   "blurb": "Two platforms, a trampoline and nobody to blame but yourself.",
+   "falls": false,
+   "gravity": 1700.0,
+   "hazards": [
+    "bounce"
+   ],
+   "id": "classic",
+   "level": 1,
+   "name": "Rooftop Dojo",
+   "nl": "Twee platforms, een trampoline en alleen jezelf om de schuld te geven.",
+   "sky": [
+    "2f6f8f",
+    "ffd9a0"
+   ],
+   "trim": "e0483c"
+  },
+  {
+   "blurb": "Hover platforms, glass that cracks and a laser grid.",
+   "falls": true,
+   "gravity": 1600.0,
+   "hazards": [
+    "laser",
+    "bounce",
+    "bounce"
+   ],
+   "id": "neon",
+   "level": 3,
+   "name": "Neon Heights",
+   "nl": "Zwevende platforms, glas dat breekt en lasers.",
+   "sky": [
+    "0a0620",
+    "57209a"
+   ],
+   "trim": "ff3fb4"
+  },
+  {
+   "blurb": "Watch the presses. They do not watch you.",
+   "falls": false,
+   "gravity": 1700.0,
+   "hazards": [
+    "press",
+    "press",
+    "conveyor",
+    "conveyor"
+   ],
+   "id": "industrial",
+   "level": 5,
+   "name": "Gearworks",
+   "nl": "Let op de persen. Zij letten niet op jou.",
+   "sky": [
+    "1d1512",
+    "a8502a"
+   ],
+   "trim": "ffbf2b"
+  },
+  {
+   "blurb": "Rotten planks, falling rock and a runaway cart.",
+   "falls": true,
+   "gravity": 1700.0,
+   "hazards": [
+    "cart",
+    "falling"
+   ],
+   "id": "underground",
+   "level": 7,
+   "name": "Deep Vein Mine",
+   "nl": "Rotte planken, vallend gesteente en een losgeslagen mijnkar.",
+   "sky": [
+    "0d0b14",
+    "3a2c4a"
+   ],
+   "trim": "8a6a4a"
+  },
+  {
+   "blurb": "Dart traps in the walls and a bridge that crumbles.",
+   "falls": true,
+   "gravity": 1700.0,
+   "hazards": [
+    "spikes",
+    "dart",
+    "dart",
+    "dart"
+   ],
+   "id": "temple",
+   "level": 9,
+   "name": "Temple of Echoes",
+   "nl": "Pijlenvallen in de muren en een brug die instort.",
+   "sky": [
+    "10302e",
+    "d8b25a"
+   ],
+   "trim": "3fc7a0"
+  },
+  {
+   "blurb": "The crowd wants a show. Sliding blocks give it one.",
+   "falls": false,
+   "gravity": 1700.0,
+   "hazards": [
+    "saw"
+   ],
+   "id": "colosseum",
+   "level": 11,
+   "name": "The Grand Pit",
+   "nl": "Het publiek wil een show. De schuivende blokken zorgen ervoor.",
+   "sky": [
+    "5a8fd0",
+    "ffe6b0"
+   ],
+   "trim": "f2d9a0"
   }
  ],
  "bosses": [
@@ -198,20 +339,38 @@
    "name": "Pharaoh Dusk",
    "title": "Keeper of the Storm",
    "weapon": "Storm Spear"
+  },
+  {
+   "arena": "colosseum",
+   "hp": 820.0,
+   "id": "champion",
+   "name": "Maximus Rage",
+   "title": "Darling of the Pit",
+   "weapon": "Skull Quaker"
   }
  ],
+ "bot_types": 7,
+ "challenges": 16,
  "cosmetics": {
   "acc": 6,
+  "aura": 7,
   "color": 12,
+  "death": 6,
   "eyes": 7,
   "face": 7,
   "hat": 10,
-  "skin": 8,
+  "head": 8,
+  "skin": 12,
   "style": 6,
   "trail": 6,
-  "victory": 5
+  "vfx": 5,
+  "victory": 8,
+  "wskin": 6
  },
  "missions": 9,
+ "modes": 12,
+ "rules": 12,
+ "secrets": 3,
  "weapons": [
   {
    "cat": "melee",
@@ -511,6 +670,102 @@
    "id": "gravgun",
    "level": 15,
    "name": "Vortex Projector",
+   "reach": 40
+  },
+  {
+   "cat": "melee",
+   "cd": 0.48,
+   "coins": 180,
+   "dmg": 11,
+   "fx": "none",
+   "heavy": 20,
+   "id": "bat",
+   "level": 2,
+   "name": "Slugger Bat",
+   "reach": 60
+  },
+  {
+   "cat": "melee",
+   "cd": 0.4,
+   "coins": 260,
+   "dmg": 9,
+   "fx": "none",
+   "heavy": 17,
+   "id": "staff",
+   "level": 3,
+   "name": "Monk Staff",
+   "reach": 88
+  },
+  {
+   "cat": "melee",
+   "cd": 0.46,
+   "coins": 420,
+   "dmg": 9,
+   "fx": "none",
+   "heavy": 17,
+   "id": "shield",
+   "level": 4,
+   "name": "Bulwark",
+   "reach": 24
+  },
+  {
+   "cat": "melee",
+   "cd": 0.25,
+   "coins": 900,
+   "dmg": 8,
+   "fx": "bleed",
+   "heavy": 21,
+   "id": "duals",
+   "level": 8,
+   "name": "Twin Sabres",
+   "reach": 54
+  },
+  {
+   "cat": "melee",
+   "cd": 1.1,
+   "coins": 1600,
+   "dmg": 24,
+   "fx": "none",
+   "heavy": 40,
+   "id": "gianthammer",
+   "level": 12,
+   "name": "Skull Quaker",
+   "reach": 84
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.36,
+   "coins": 2800,
+   "dmg": 14,
+   "fx": "burn",
+   "heavy": 24,
+   "id": "laserblade",
+   "level": 16,
+   "name": "Photon Edge",
+   "reach": 72
+  },
+  {
+   "cat": "ranged",
+   "cd": 1.35,
+   "coins": 3200,
+   "dmg": 27,
+   "fx": "shock",
+   "heavy": 40,
+   "id": "railgun",
+   "level": 17,
+   "name": "Longshot Rail",
+   "reach": 52
+  },
+  {
+   "cat": "elemental",
+   "cd": 0.5,
+   "coins": 1300,
+   "dmg": 11,
+   "fx": "none",
+   "heavy": 18,
+   "id": "starwand",
+   "level": 10,
+   "name": "Wishing Wand",
    "reach": 40
   }
  ]

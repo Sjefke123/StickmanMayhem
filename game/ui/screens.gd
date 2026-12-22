@@ -65,6 +65,7 @@ func _about(root: Control, _a) -> void:
 	var b := UiKit.vbox(18); v.add_child(UiKit.scroll(b))
 	b.add_child(UiKit.label("Stickman Mayhem %s (build %d)" % [App.VERSION, App.VERSION_CODE], 30, UiKit.ACC, true))
 	b.add_child(UiKit.button(T.t("How to play"), func(): main.dialog(how_to()), "normal", 24))
+	if Updater.possible(): b.add_child(UiKit.button(T.t("Check for updates"), main.check_update_now, "normal", 24))
 	b.add_child(UiKit.wrap("Original game, art, sound and music. All sounds are synthesised, all art is drawn by code.\n\nFonts: Lilita One, © 2011 Juan Montoreano. Rubik, © 2015 The Rubik Project Authors. Both under the SIL Open Font License 1.1.\n\nThis game uses Godot Engine, available under the following license:", 22))
 	b.add_child(UiKit.wrap(Engine.get_license_text(), 17))
 	var names := []; for c in Engine.get_copyright_info(): names.append(c.name)
@@ -509,7 +510,24 @@ func quit_dialog() -> Control:
 	if not OS.has_feature("web"): v.add_child(UiKit.button(T.t("Quit"), func(): Save.store(false); main.get_tree().quit(), "normal"))
 	return v
 
+## New version: read what changed, then Skip or OK. Everything happens in the game; only Android's own question is on top.
 func update_dialog(r: Dictionary) -> Control:
-	var v := UiKit.vbox(14); v.custom_minimum_size.x = 700; v.add_child(UiKit.label(T.t("Update available"), 44, UiKit.ACC, true)); v.add_child(UiKit.label(T.t("Version %s is out. You have %s.") % [r.version, App.VERSION], 25))
-	var c := UiKit.wrap(str(r.get("changelog", "")), 21); var s := UiKit.scroll(c); s.custom_minimum_size = Vector2(660, 240); v.add_child(s); v.add_child(UiKit.wrap(T.t("The page shows how to install the update. Your progress stays saved."), 20, UiKit.DIM, 640))
-	var h := UiKit.hbox(); v.add_child(h); h.add_child(UiKit.button(T.t("Open download page"), func(): OS.shell_open(Api.download_page()), "primary")); h.add_child(UiKit.button(T.t("Later"), main.close_dialog)); return v
+	var v := UiKit.vbox(14); v.custom_minimum_size.x = 760; v.add_child(UiKit.label(T.t("Update available"), 44, UiKit.ACC, true))
+	v.add_child(UiKit.label(T.t("Version %s is out. You have %s.") % [r.version, App.VERSION], 25))
+	var notes := str(r.get("changelog_nl", "")) if T.lang == "nl" and str(r.get("changelog_nl", "")) != "" else str(r.get("changelog", ""))
+	var s := UiKit.scroll(UiKit.wrap(notes.replace("## ", ""), 21)); s.custom_minimum_size = Vector2(700, 270); v.add_child(s)
+	var up := Updater.new(); v.add_child(up)
+	var info := UiKit.wrap("", 21, UiKit.DIM, 700); v.add_child(info); var bar := ProgressBar.new(); bar.custom_minimum_size.y = 26; bar.max_value = 1.0; bar.step = 0.001; bar.show_percentage = false
+	bar.add_theme_stylebox_override("background", UiKit.box(UiKit.PANEL2, 0.0, 8, 0)); bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.CYAN, 0.0, 8, 0)); v.add_child(bar)
+	var h := UiKit.hbox(16); v.add_child(h)
+	var skip := UiKit.button(T.t("Skip"), func(): up.cancel(); Save.d.skip_update = int(r.version_code); Save.store(false); main.close_dialog(), "normal", 30)
+	var ok := UiKit.button("OK", func(): if up.state == Updater.READY: up.install() else: up.start(r), "primary", 30)
+	for b in [skip, ok]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
+	var draw := func():
+		bar.visible = up.state in [Updater.LOADING, Updater.READY]; bar.value = up.part; ok.disabled = up.state == Updater.LOADING; ok.text = "OK"; skip.text = T.t("Skip")
+		match up.state:
+			Updater.IDLE: info.text = T.t("The new version is %d MB. Your progress stays saved.") % ceili(float(r.get("size", 0)) / 1048576.0)
+			Updater.LOADING: info.text = T.t("Downloading: %d%%") % int(up.part * 100); skip.text = T.t("Cancel")
+			Updater.READY: info.text = T.t("Ready. Android asks if you want to install it. The first time you may have to allow this game to install updates.") if OS.has_feature("android") else T.t("Ready. The game restarts."); ok.text = T.t("Install")
+			Updater.FAILED: info.text = T.t(up.error); ok.text = T.t("Try again")
+	up.changed.connect(draw); draw.call(); return v

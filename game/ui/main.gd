@@ -38,10 +38,21 @@ func _ready() -> void:
 	elif a.has("--netbot"): add_child(load("res://tests/net_bot.gd").new())
 	elif not update_checked: _check_update()
 
+## Asked for by the player: also shows a version that was skipped before.
+func check_update_now() -> void:
+	var r: Dictionary = await Api.check_update()
+	if not r.is_empty(): dialog(screens.update_dialog(r))
+	elif Api.last_check_ok: toast(Tr.t("You have the newest version."), UiKit.GREEN)
+	else: toast(Tr.t("no_connection"), UiKit.RED)
+
 func _check_update() -> void:
+	Updater.clean()
 	update_checked = true
 	var r: Dictionary = await Api.check_update()
-	if not r.is_empty() and screen_name == "menu": dialog(screens.update_dialog(r))
+	if not r.is_empty() and int(r.version_code) != int(Save.d.get("skip_update", 0)):
+		print("sm: update offered ", r.version)
+		if screen_name == "menu" and dlg == null: dialog(screens.update_dialog(r))
+		else: waiting_update = r
 	if Api.configured():
 		var c: Dictionary = await Api.call_api("GET", "/config")
 		if c.ok and str(c.data.get("announcement", "")) != "": toast(str(c.data.announcement))
@@ -63,6 +74,7 @@ func go(n: String, arg = null) -> void:
 		if n != "results" or not is_online: pass
 		screens.build(n, m, arg)
 	_focus_first(screen)
+	if n == "menu" and not waiting_update.is_empty(): _offer_waiting.call_deferred()
 
 func _focus_first(n: Node) -> void:
 	if App.is_touch() and Input.get_connected_joypads().is_empty(): return
@@ -77,6 +89,7 @@ func safe() -> Vector2:
 	return Vector2(clampf(maxf(r.position.x, w.x - r.end.x) * k, 0, 120), 0)
 
 var dlg: Control
+var waiting_update := {}
 func dialog(content: Control) -> void:
 	close_dialog()
 	dlg = Control.new(); dlg.set_anchors_preset(Control.PRESET_FULL_RECT); top.add_child(dlg)
@@ -85,6 +98,12 @@ func dialog(content: Control) -> void:
 	var p := UiKit.panel(UiKit.PANEL, 30); c.add_child(p); p.add_child(content); _focus_first(dlg)
 func close_dialog() -> void:
 	if dlg: dlg.queue_free(); dlg = null
+	if not waiting_update.is_empty() and screen_name == "menu": _offer_waiting.call_deferred()
+
+## An update that was found while the tutorial or a battle was on the screen.
+func _offer_waiting() -> void:
+	if waiting_update.is_empty() or dlg or screen_name != "menu": return
+	var r := waiting_update; waiting_update = {}; dialog(screens.update_dialog(r))
 
 func toast(s: String, col := UiKit.ACC) -> void:
 	var p := UiKit.panel(UiKit.PANEL2, 14); p.add_child(UiKit.label(s, 24, col)); top.add_child(p)

@@ -1,0 +1,38 @@
+name: Android update test
+# Updates the game from inside the game: offer, download, check and Android's own install question.
+on:
+  push:
+    paths: ['build/android/**', 'tests/android_update.sh', '.github/workflows/android-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install --user pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: tests/android_update.sh build/android/StickmanMayhem-debug.apk out
+      - name: Result
+        if: always()
+        run: cat out/result.txt; echo "--- log"; grep -E "sm:|godot|PackageInstaller" out/log.txt | cut -c1-200 | tail -40; echo "--- last screen"; grep -oE ' text="[^"]+"' out/u.xml | head -20
+      - name: Screens as text (for viewers without artifact access)
+        if: always()
+        run: for f in out/*.jpg; do echo "IMG $(basename "$f") $(base64 -w0 "$f")"; done
