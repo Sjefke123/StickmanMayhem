@@ -5,7 +5,7 @@ Er zijn twee manieren. Je kunt met A beginnen en later B toevoegen.
 | | A: alleen de site | B: alles |
 | --- | --- | --- |
 | Site, browserspel, downloads, updatemelding | ja | ja |
-| Online spelen, accounts, ranglijst, community, beheer | nee, de site zegt dat eerlijk | ja |
+| Online spelen, gerangschikt, profielen, accounts, ranglijst, community, beheer | nee, de site zegt dat eerlijk | ja |
 | Nodig | GitHub Pages | een server die altijd aanstaat |
 
 ## A. GitHub Pages
@@ -53,6 +53,10 @@ Log in op `/account.html` en open `/admin.html`.
 - De browserversie op dezelfde server werkt meteen.
 - Voor Android en Windows zet je `"api_base": "https://jouwdomein.nl"` en `"website": "https://jouwdomein.nl"` in `game/server_config.json` en bouw je een nieuwe versie. Testen kan ook zonder nieuwe versie: vul het adres in bij **Instellingen > Serveradres**.
 - Staat de site op GitHub Pages en de server ergens anders? Zet het serveradres dan ook in `website/data/site.json` bij `api`.
+
+### Hoeveel spelers
+
+Elk online gevecht wordt helemaal op de server uitgerekend. `SM_MAX_ROOMS` begrenst het aantal gevechten tegelijk (standaard 24). Hoeveel jouw server aankan, moet je daar zelf meten: dat is niet met veel echte spelers getest.
 
 ### Reservekopie
 

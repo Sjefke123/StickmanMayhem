@@ -1,8 +1,8 @@
 extends Node
 ## Version info, device settings, small shared state.
 
-const VERSION := "1.0.0"
-const VERSION_CODE := 1
+const VERSION := "1.1.0"
+const VERSION_CODE := 2
 var tournament := {}      # active cup, see ui/screens.gd
 var pads := {}
 

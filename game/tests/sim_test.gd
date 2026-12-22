@@ -59,6 +59,7 @@ func _run() -> void:
 		"moves": await moves()
 		"modes": await modes()
 		"rules": await rules()
+		"challenges": await challenges()
 		"progress": progress()
 		"stress": await stress()
 	print("%s: %d checks, %d failed" % [sec, ran, fails])
@@ -208,7 +209,7 @@ func weapons() -> void:
 
 ## Two humans on the training floor, facing each other at the given distance.
 func duel(gap: float, la := ["fists", "fists"], lb := ["fists", "fists"], extra := {}) -> Match:
-	var c := {"arena": "training", "fighters": [human(0, la), human(1, lb)], "items": false}; c.merge(extra)
+	var c := {"arena": "training", "fighters": [human(0, la), human(1, lb)], "items": false}; c.merge(extra, true)
 	var m := mk(c)
 	await frames(185)
 	m.fighters[0].teleport(Vector2(-60, 215)); m.fighters[1].teleport(Vector2(-60 + gap, 215)); m.fighters[0].dir = 1.0; m.fighters[1].dir = -1.0
@@ -252,7 +253,7 @@ func moves() -> void:
 	check(p.team == 0, "bat returns a shot"); m.get_parent().queue_free()
 	m = await duel(56); m.fighters[1].knock_out(2.0); await frames(22); m.fighters[1].invuln = 0.0; await press(m, Fighter.HEAVY); check(m.fighters[1].stats.taken > 0, "attack on somebody lying down"); m.get_parent().queue_free()
 	# holding towards the side of the floor must not keep somebody hanging there
-	m = await duel(300, ["fists", "fists"], ["fists", "fists"], {"arena": "classic"}); m.fighters[0].teleport(Vector2(-645, 470)); var y0 := 0.0
+	m = await duel(300, ["fists", "fists"], ["fists", "fists"], {"arena": "classic"}); m.fighters[0].teleport(Vector2(-690, -300)); await frames(2); m.fighters[0].teleport(Vector2(-690, 430)); var y0 := 0.0
 	for i in 200: m.fighters[0].feed(1, 0, 0); await physics_frame; y0 = maxf(y0, m.fighters[0].torso.position.y); if m.fighters[0].dead: break
 	check(m.fighters[0].dead or y0 > 800, "no hanging on the side of the floor"); m.get_parent().queue_free()
 	# the held weapon is drawn and measured on the correct side
@@ -281,9 +282,8 @@ func modes() -> void:
 func rules() -> void:
 	var ms := {}
 	for q in Match.MODS: ms[q] = mk({"arena": "classic", "rounds": 1, "mods": [q], "fighters": [bot(0), bot(1), bot(2)]})
-	for id in Challenges.ALL: var c := Challenges.config(id, human(0), func(t, s, _i): return bot(t, ["sword", "bow"], s)); c.fighters[0].control = "bot"; c.fighters[0].skill = 1.0; ms["ch_" + id] = mk(c)
 	check(ms.giant.fighters[0].size > 1.4 and ms.tiny.fighters[0].size < 0.7, "sizes"); check(ms.bigweapons.weapon_scale > 1.5, "weapon size"); check(ms.moving.arena.movers.size() >= 3, "platforms move"); check(ms.lowgrav.arena.data.gravity < 900 and ms.highgrav.arena.data.gravity > 2500, "gravity")
-	var seen := {}; var stars := 0
+	var seen := {}
 	for i in 60 * 100:
 		await physics_frame
 		for k in ms: for e in ms[k].events: if e[0] == "event": seen[e[3].get("n", "")] = 1
@@ -291,8 +291,7 @@ func rules() -> void:
 		if ms.values().all(func(q): return q.finished): break
 	for k in ms:
 		check(ms[k].finished and sane(ms[k]), "rule %s finishes" % k)
-		if str(k).begins_with("ch_") and ms[k].finished: var r: Dictionary = ms[k].result(); for p in r.players: if p.idx == 0: stars += Challenges.stars(str(k).substr(3), r, p)
-	print("  events seen ", seen.keys(), "  stars won by a strong bot ", stars); check(seen.size() > 0, "chaos events"); check(stars > 6, "challenges can be won")
+	print("  events seen ", seen.keys()); check(seen.size() > 0, "chaos events")
 	var m := await duel(500, ["sword", "bow"], ["sword", "bow"], {}); for e in Match.EVENTS: m.start_event(e); await frames(30)
 	await frames(500); check(sane(m) and absf(m.arena.data.gravity - 1700.0) < 1.0, "events end and gravity returns")
 
@@ -319,3 +318,17 @@ func stress() -> void:
 	var m := mk({"arena": "classic", "fighters": fs, "mods": ["chaos"], "drops": .3}); await frames(200); var t0 := Time.get_ticks_usec(); var n := 0
 	for i in 60 * 12: await physics_frame; n += 1; m.events.clear(); if i % 120 == 0: for f in m.fighters: if not f.dead: f.knock_out(.8)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n; print("  12 fighters: %.2f ms per physics step" % ms); check(sane(m), "stress sane"); check(ms < 12.0, "stress fits in a frame"); check(m.drops.size() <= 14, "weapons on the floor are limited")
+
+## A strong computer player takes every challenge: all of them end, and they can be won.
+func challenges() -> void:
+	var ms := {}
+	for id in Challenges.ALL: var c := Challenges.config(id, human(0), func(t, s, _i): return bot(t, ["sword", "bow"], s)); c.fighters[0].control = "bot"; c.fighters[0].skill = 1.0; ms[id] = mk(c)
+	for i in 60 * 170:
+		await physics_frame
+		for q in ms.values(): q.events.clear()
+		if ms.values().all(func(q): return q.finished): break
+	var stars := 0
+	for k in ms:
+		check(ms[k].finished and sane(ms[k]), "challenge %s finishes" % k)
+		if ms[k].finished: var r: Dictionary = ms[k].result(); for p in r.players: if p.idx == 0: stars += Challenges.stars(k, r, p)
+	print("  stars won by a strong bot ", stars); check(stars > 6, "challenges can be won")

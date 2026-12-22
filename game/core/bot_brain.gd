@@ -116,9 +116,12 @@ func _decide() -> int:
 			if q.pos.y < p.y - 80.0 and jump_cd <= 0.0 and absf(q.pos.x - p.x) < 260.0: b |= Fighter.JUMP; jump_cd = 0.5
 			elif q.pos.y > p.y + 130.0 and _on_thin(): want_y = 1.0
 	# jumping
-	if d.y < -95.0 and jump_cd <= 0.0 and absf(d.x) < 420.0: b |= Fighter.JUMP; jump_cd = 0.42
+	# up to somebody on a platform, but not after every jump of somebody who comes down again anyway
+	if d.y < -95.0 and jump_cd <= 0.0 and absf(d.x) < 420.0:
+		if e.grounded or absf(d.x) < 150.0 and f.grounded and _chance(0.3): b |= Fighter.JUMP; jump_cd = 0.42
+		else: jump_cd = 0.12
 	if d.y > 130.0 and _on_thin(): want_y = 1.0
-	if _chance(0.05 * k.jump): b |= Fighter.JUMP
+	if f.grounded and _chance(0.022 * k.jump): b |= Fighter.JUMP
 	# do not walk into gaps
 	if f.grounded and absf(want_x) > 0.1:
 		var look := p.x + signf(want_x) * 75.0

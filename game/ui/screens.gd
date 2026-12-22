@@ -53,7 +53,7 @@ func how_to() -> Control:
 	var rows := [["Move", "WASD / ← →", "Left stick"], ["Jump", "Space / W / ↑", "A"], ["Attack", "F / J", "X"], ["Heavy", "G / K", "Y"], ["Block", "H / L", "LB"], ["Dodge", "C / P", "LT"], ["Grab, pick up, throw", "E / O", "RT"], ["Special", "R / U", "B"], ["Swap weapon", "Q / I", "RB"]]
 	if touch:
 		v.remove_child(g); g.queue_free()
-		var tc := TouchControls.new(); tc.editing = false; tc.custom_minimum_size = Vector2(1060, 500); v.add_child(tc)
+		var tc := TouchControls.new(); tc.editing = false; tc.custom_minimum_size = Vector2(1060, 440); v.add_child(tc)
 		tc.set_process_input(false)
 	else:
 		for r in rows: g.add_child(UiKit.label(T.t(r[0]), 25, UiKit.TXT)); g.add_child(UiKit.label(r[1], 25, UiKit.CYAN)); g.add_child(UiKit.label(r[2], 25, UiKit.DIM))

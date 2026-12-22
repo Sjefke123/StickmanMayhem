@@ -1,8 +1,37 @@
-{ "news": [
- { "slug": "version-1-0-0", "tag": "patch", "date": "2026-12-22", "title": "Version 1.0.0: the first release",
+{
+ "news": [
+  {
+   "slug": "version-1-1-0",
+   "tag": "patch",
+   "date": "2026-12-22",
+   "title": "Version 1.1.0: grab, throw, repeat",
+   "body": "The biggest update so far. Your progress stays.\n\n## Fighting\n- New moves: uppercut, sweep, flying kick, push, grab and throw, counterattack and attacks on somebody lying down\n- Weapons are real objects now. Drop them, throw them, hit people with them and steal them\n- One new action button picks up, grabs or throws, depending on where you stand. Dodge has its own button\n\n## New to play\n- Five modes: Team Battle, Weapon Battle, Endless, Challenges and Mayhem Party\n- Six arenas: Rooftop Dojo, Neon Heights, Gearworks, Deep Vein Mine, Temple of Echoes and The Grand Pit\n- Eight weapons, a sixth boss and seven kinds of computer players\n- Some things are hidden. Find them yourself\n\n## Progress\n- Shop with daily offers, paid with coins you earn by playing\n- Weekly missions, ranks, records, battle history and 14 more achievements\n- Head shapes, auras, weapon skins, victory effects and knockout effects\n\n## Online\n- Ranked battles with a rating, public profiles and battle history\n- Leaving a battle counts as a loss\n\n## Fixed\n- Android: the screen could stay black after returning to the game\n- Online battles need our game server. The site shows whether it is running.",
+   "nl": {
+    "title": "Versie 1.1.0: grijpen, gooien, nog een keer",
+    "body": "De grootste update tot nu toe. Je voortgang blijft.\n\n## Vechten\n- Nieuwe bewegingen: uppercut, veeg, vliegende trap, duw, grijpen en gooien, counter en slaan op iemand die ligt\n- Wapens zijn nu echte voorwerpen. Laat ze vallen, gooi ze, raak er mensen mee en pak ze af\n- Eén nieuwe actieknop raapt op, grijpt of gooit, afhankelijk van waar je staat. Ontwijken heeft een eigen knop\n\n## Nieuw om te spelen\n- Vijf modi: Teamgevecht, Wapengevecht, Eindeloos, Uitdagingen en Mayhem-feest\n- Zes arena's: Rooftop Dojo, Neon Heights, Gearworks, Deep Vein Mine, Temple of Echoes en The Grand Pit\n- Acht wapens, een zesde baas en zeven soorten computerspelers\n- Sommige dingen zijn verstopt. Zoek ze zelf\n\n## Voortgang\n- Winkel met dagelijkse aanbiedingen, te betalen met munten die je verdient door te spelen\n- Weekmissies, rangen, records, gevechtsgeschiedenis en 14 extra prestaties\n- Hoofdvormen, aura's, wapenskins, wineffecten en knock-outeffecten\n\n## Online\n- Gerangschikte gevechten met een rating, openbare profielen en gevechtsgeschiedenis\n- Weglopen uit een gevecht telt als verlies\n\n## Opgelost\n- Android: het scherm kon zwart blijven als je terugkwam in het spel\n- Online gevechten hebben onze gameserver nodig. De site laat zien of die draait."
+   }
+  },
+  {
+   "slug": "version-1-0-0",
+   "tag": "patch",
+   "date": "2026-12-22",
+   "title": "Version 1.0.0: the first release",
    "body": "The first version of Stickman Mayhem is here.\n\n## What is in it\n- Ten arenas, each with its own hazards\n- 25 weapons, from bare fists to a black hole launcher\n- Classic battles for one on one, two on two and free-for-all\n- Survival with a boss every fifth wave, five boss fights and a tournament\n- Local multiplayer for up to four players\n- Online battles with matchmaking and private room codes\n- Touch controls you can move and resize, plus keyboard and controller support\n\n## Good to know\n- Online battles need our game server. The site shows whether it is running.",
-   "nl": { "title": "Versie 1.0.0: de eerste release", "body": "De eerste versie van Stickman Mayhem is er.\n\n## Wat zit erin\n- Tien arena's, elk met eigen gevaren\n- 25 wapens, van blote vuisten tot een zwartegatkanon\n- Klassieke gevechten: één tegen één, twee tegen twee en ieder voor zich\n- Survival met elke vijfde golf een baas, vijf baasgevechten en een toernooi\n- Lokale multiplayer tot vier spelers\n- Online gevechten met matchmaking en privékamers met een code\n- Touchknoppen die je kunt verplaatsen en vergroten, plus toetsenbord en controller\n\n## Goed om te weten\n- Online gevechten hebben onze gameserver nodig. De site laat zien of die draait." } },
- { "slug": "how-the-ragdolls-work", "tag": "news", "date": "2026-12-22", "title": "How the ragdolls work",
+   "nl": {
+    "title": "Versie 1.0.0: de eerste release",
+    "body": "De eerste versie van Stickman Mayhem is er.\n\n## Wat zit erin\n- Tien arena's, elk met eigen gevaren\n- 25 wapens, van blote vuisten tot een zwartegatkanon\n- Klassieke gevechten: één tegen één, twee tegen twee en ieder voor zich\n- Survival met elke vijfde golf een baas, vijf baasgevechten en een toernooi\n- Lokale multiplayer tot vier spelers\n- Online gevechten met matchmaking en privékamers met een code\n- Touchknoppen die je kunt verplaatsen en vergroten, plus toetsenbord en controller\n\n## Goed om te weten\n- Online gevechten hebben onze gameserver nodig. De site laat zien of die draait."
+   }
+  },
+  {
+   "slug": "how-the-ragdolls-work",
+   "tag": "news",
+   "date": "2026-12-22",
+   "title": "How the ragdolls work",
    "body": "Every fighter is ten physical body parts held together by joints. Nothing is a fixed animation: muscles pull the body toward a pose, and a hit simply pushes harder than the muscles can.\n\nThat is why the same hammer swing never looks the same twice. A light tap staggers you, a heavy one turns your muscles off for a moment and you go flying.\n\nOnline, the server runs that physics and your device only sends button presses, so nobody can cheat by moving their own fighter.",
-   "nl": { "title": "Zo werken de ragdolls", "body": "Elke vechter bestaat uit tien lichaamsdelen die met gewrichten aan elkaar zitten. Er is geen vaste animatie: spieren trekken het lichaam naar een houding en een klap duwt gewoon harder dan de spieren aankunnen.\n\nDaarom ziet dezelfde hamerslag er nooit twee keer hetzelfde uit. Een tik brengt je uit balans, een harde klap zet je spieren even uit en dan vlieg je.\n\nOnline berekent de server die natuurkunde en stuurt jouw apparaat alleen knopdrukken, dus niemand kan valsspelen door zijn eigen vechter te verplaatsen." } }
-] }
+   "nl": {
+    "title": "Zo werken de ragdolls",
+    "body": "Elke vechter bestaat uit tien lichaamsdelen die met gewrichten aan elkaar zitten. Er is geen vaste animatie: spieren trekken het lichaam naar een houding en een klap duwt gewoon harder dan de spieren aankunnen.\n\nDaarom ziet dezelfde hamerslag er nooit twee keer hetzelfde uit. Een tik brengt je uit balans, een harde klap zet je spieren even uit en dan vlieg je.\n\nOnline berekent de server die natuurkunde en stuurt jouw apparaat alleen knopdrukken, dus niemand kan valsspelen door zijn eigen vechter te verplaatsen."
+   }
+  }
+ ]
+}

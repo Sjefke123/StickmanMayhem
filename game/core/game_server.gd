@@ -176,7 +176,7 @@ func _only_owned(c: Client, r: Dictionary) -> void:
 	for i in c.loadout.size():
 		var w: String = c.loadout[i]; var d: Dictionary = WeaponDB.ALL[w]
 		var fine: bool = has.has(w) if d.has("secret") or saved else true
-		if saved and int(d.get("level", 1)) > lvl + 1: fine = false
+		if saved and int(d.unlock[0]) > lvl + 1: fine = false
 		lo.append(w if fine or w == "fists" else ["sword", "bow"][i])
 	c.loadout = lo
 	for s in CosmeticDB.SLOTS:
