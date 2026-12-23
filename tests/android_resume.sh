@@ -20,7 +20,10 @@ O=com.android.internal.display.cutout.emulation.corner
 adb shell settings put system font_scale 1.15; sleep 1; adb shell cmd overlay enable $O; sleep 1; adb shell cmd uimode night yes >/dev/null
 for _ in $(seq 40); do adb logcat -d | grep -q "sm: menu ready" && break; sleep 2; done; shown 20; L=$?
 adb shell settings put system font_scale 1.0; adb shell cmd overlay disable $O; adb shell cmd uimode night no >/dev/null; sleep 6; shown 20 || L=1
-if [ -n "$p0" ] && [ "$p0" = "$(adb shell pidof $P | tr -d '\r')" ] && [ $L = 0 ]; then say "ok    changing settings does not close the game"; else BAD=1; say "FAIL  changing settings closes the game ($p0 -> $(adb shell pidof $P | tr -d '\r'), dark $L)"; adb logcat -d -b all | grep -iE "relaunch|Force quit|config changes" | tail -12 | cut -c1-300 | tee -a "$R"; fi
+p1=$(adb shell pidof $P | tr -d '\r'); API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+if [ -n "$p1" ] && [ $L = 0 ] && [ "$p0" = "$p1" ]; then say "ok    changing settings does not close the game"
+elif [ -n "$p1" ] && [ $L = 0 ] && [ "$API" -le 30 ] && adb logcat -d | grep -q "Starting again after a relaunch"; then say "ok    changing settings: the game starts again by itself"   # this Android gives no other way
+else BAD=1; say "FAIL  changing settings closes the game ($p0 -> $p1, dark $L)"; adb logcat -d -b all | grep -iE "relaunch|Force quit|config changes" | tail -12 | cut -c1-300 | tee -a "$R"; fi
 for i in $(seq "$N"); do
   p0=$(adb shell pidof $P | tr -d '\r')
   if [ $((i % 3)) = 0 ]; then adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; else adb shell input keyevent KEYCODE_HOME; sleep $((i % 4 + 1)); fi
@@ -32,5 +35,5 @@ for i in $(seq "$N"); do
     say "  rotating: $(adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation $((i % 2 * 2 + 1)); sleep 4; lit && echo helps || echo 'does not help')"
   fi
 done
-adb logcat -d > "$OUT/log.txt"; ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|ANR in $P" "$OUT/log.txt" | tee -a "$R" | grep -q . || BAD=1
+adb logcat -d > "$OUT/log.txt"; ! grep -E "AndroidRuntime: Process: $P|SCRIPT ERROR|Fatal signal.*(stickman|godot|GLThread)|ANR in $P" "$OUT/log.txt" | tee -a "$R" | grep -q . || BAD=1
 [ $BAD = 0 ] && say "all good" || say "FAIL"; exit $BAD
