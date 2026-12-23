@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Repairs a bug in Godot 4.5's Android layer and writes repaired export templates to build/templates.
+# Repairs two bugs in Godot 4.5's Android layer and writes repaired export templates to build/templates.
 #
-# The bug (black picture after returning to the game, most often on Android 14):
+# Bug 1 (black picture after returning to the game, most often on Android 14):
 # when Android closes the old drawing surface late, eglSwapBuffers fails with EGL_BAD_SURFACE while the new surface is
 # already there. GLSurfaceView then marks the surface as bad and waits for a "surface destroyed" message that has already
 # been handled, so it never draws again. The repair: drop the broken EGL surface, wait 50 ms and make a new one.
+# Bug 2 (the game closes): when a setting changes that the activity does not handle itself (font size, SIM, theme overlay),
+# Android makes a new activity, and Godot then quits the whole game. The repair: the activity handles those changes too.
 # Godot aligns and signs the result itself during export. Needs Java, zip, curl or $SMALI_DIR with smali.jar and baksmali.jar 2.5.2.
 set -euo pipefail
 cd "$(dirname "$0")/.."; OUT=$PWD/build/templates; T="${GODOT_TEMPLATES:-$(ls -d "$HOME"/.local/share/godot/export_templates/4.5.1* | head -1)}"
@@ -45,6 +47,25 @@ PY
     fi; rm -rf "$W/s"
   done
   [ $hit = 1 ] || { echo "GLSurfaceView not found in the $v template"; exit 1; }
+  (cd "$W"; unzip -qo t.apk AndroidManifest.xml; python3 - AndroidManifest.xml <<'PY'
+import struct,sys
+b=bytearray(open(sys.argv[1],'rb').read()); pos=8; ids=[]; n=0
+while pos<len(b):
+    t,h,size=struct.unpack_from('<HHI',b,pos)
+    if t==0x0180: ids=struct.unpack_from('<%dI'%((size-h)//4),b,pos+h)
+    if t==0x0102:
+        start,asize,count=struct.unpack_from('<HHH',b,pos+h+8)
+        for i in range(count):
+            a=pos+h+start+i*asize; name=struct.unpack_from('<I',b,a+4)[0]
+            if name<len(ids) and ids[name]==0x0101001f:      # android:configChanges
+                old=struct.unpack_from('<I',b,a+16)[0]
+                # + mcc, mnc, touchscreen, colorMode, grammaticalGender, fontWeightAdjustment, fontScale, assetsPaths
+                struct.pack_into('<I',b,a+16,old|0xD000C00B); n+=1; print('configChanges 0x%08x -> 0x%08x'%(old,old|0xD000C00B))
+    pos+=size
+assert n==1,n
+open(sys.argv[1],'wb').write(b)
+PY
+  zip -q t.apk AndroidManifest.xml)
   zip -qd "$W/t.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' >/dev/null 2>&1 || true
   cp "$W/t.apk" "$OUT/android_$v.apk"; rm -r "${W:?}"; echo "patched $v"
 done

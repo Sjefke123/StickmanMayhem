@@ -11,7 +11,7 @@
 - **Bijwerken in het spel** op Linux: overslaan, downloaden, beschadigd bestand weigeren, vervangen, herstarten, voortgang behouden (`tests/update_test.py`).
 - **Android-emulators**. De links tonen de laatste uitslag:
   - [Spelen, op Android 11 en 14](https://github.com/Sjefke123/StickmanMayhem/actions/workflows/android.yml)
-  - [16 keer weg en terug, op Android 11 tot en met 16](https://github.com/Sjefke123/StickmanMayhem/actions/workflows/android-resume.yml). Dit is de test voor het zwarte scherm.
+  - [16 keer weg en terug, op Android 11 tot en met 16](https://github.com/Sjefke123/StickmanMayhem/actions/workflows/android-resume.yml). Dit is de test voor het zwarte scherm. Hij verandert ook telefooninstellingen tijdens het opstarten.
   - [Bijwerken in het spel, op Android 11, 14 en 16](https://github.com/Sjefke123/StickmanMayhem/actions/workflows/android-update.yml)
 
 ## Niet getest
